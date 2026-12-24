@@ -2,10 +2,16 @@ package ui;
 
 import javax.swing.*;
 import javax.swing.border.BevelBorder;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.util.Random;
 
-public class GameJFrame extends JFrame {
+public class GameJFrame extends JFrame implements KeyListener {
     int[] data = new int[16];
+    int x = 0;
+    int y = 0;
+    String path = "image/puzzle1/";
 
     public GameJFrame() {
         initJFrame();
@@ -50,13 +56,21 @@ public class GameJFrame extends JFrame {
         this.setLocationRelativeTo(null);
         this.setDefaultCloseOperation(EXIT_ON_CLOSE);
         this.setLayout(null);
+
+        this.addKeyListener(this);
     }
 
     private void initImage() {
+        this.getContentPane().removeAll();
         for (int i = 0; i < 4; i++){
             for (int j = 0; j < 4; j++){
                 int num = data[j + 4 * i];
-                ImageIcon icon = new ImageIcon("image/puzzle1/"+ num + ".jpg");
+                if (num == 0){
+                    x = i;
+                    y = j;
+                    continue;
+                }
+                ImageIcon icon = new ImageIcon(path + (num + 1) + ".jpg");
                 JLabel jLabel = new JLabel(icon);
                 jLabel.setBounds(105 * j + 83, 105 * i + 134, 105, 105);
                 jLabel.setBorder(new BevelBorder(BevelBorder.LOWERED));
@@ -68,13 +82,15 @@ public class GameJFrame extends JFrame {
         JLabel bgLabel = new JLabel(bg);
         bgLabel.setBounds(39, 38, 508, 560);
         this.getContentPane().add(bgLabel);
+
+        this.repaint();
     }
 
     private void initData() {
         Random r = new Random();
         int[] tempArr = new int[16];
         for (int i = 0; i < tempArr.length; i++){
-            tempArr[i] = i + 1;
+            tempArr[i] = i;
         }
 
         for (int i = 0; i < tempArr.length; i++){
@@ -88,5 +104,69 @@ public class GameJFrame extends JFrame {
     }
 
 
+    @Override
+    public void keyTyped(KeyEvent e) {
 
+    }
+
+    @Override
+    public void keyPressed(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (code == KeyEvent.VK_A){
+            this.getContentPane().removeAll();
+            JLabel all = new JLabel(new ImageIcon(path + "all.png"));
+            all.setBounds(83, 134, 420, 420);
+            this.getContentPane().add(all);
+            ImageIcon bg = new ImageIcon("image/background.png");
+            JLabel bgLabel = new JLabel(bg);
+            bgLabel.setBounds(39, 38, 508, 560);
+            this.getContentPane().add(bgLabel);
+            this.repaint();
+
+        }
+    }
+
+    @Override
+    public void keyReleased(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (code == KeyEvent.VK_LEFT){
+            if (y == 0){
+                return;
+            }
+            data[index(x, y)] = data[index(x, y - 1)];
+            data[index(x, y - 1)] = 0;
+            y--;
+
+        }
+        else if (code == KeyEvent.VK_RIGHT){
+            if (y == 3){
+                return;
+            }
+            data[index(x, y)] = data[index(x, y + 1)];
+            data[index(x, y + 1)] = 0;
+            y++;
+        }
+        else if (code == KeyEvent.VK_DOWN){
+            if (x == 3){
+                return;
+            }
+            data[index(x, y)] = data[index(x + 1, y)];
+            data[index(x + 1, y)] = 0;
+            x++;
+        }
+        else if (code == KeyEvent.VK_UP){
+            if (x == 0){
+                return;
+            }
+            data[index(x, y)] = data[index(x - 1, y)];
+            data[index(x - 1, y)] = 0;
+            x--;
+        }
+
+        initImage();
+    }
+
+    private int index(int x, int y){
+        return y + 4 * x;
+    }
 }

@@ -1,78 +1,90 @@
 # PuzzleGame Requirements
 
-PuzzleGame is a 4×4 desktop puzzle game built with Java Swing. The player's goal is to rearrange the shuffled tiles to restore the illustration of a kitten flying a plane.
+PuzzleGame is a 4×4 desktop sliding puzzle built with Java Swing. Players slide tiles into a blank space to restore an illustration of a kitten flying a plane. Hold **A** to see the complete picture.
 
-**Current status.** The application shuffles and displays all 16 tiles inside a decorative frame. Players cannot yet move tiles or complete a game. The implementation summary below reflects the source code. The manual acceptance tests have not yet been run.
+**Current progress.** Players can move the blank in four directions and preview the picture. The shuffle can still produce unsolvable boards. The game does not yet count moves, recognize a win, or restart from the menu.
 
 ## 1. Current implementation
 
-| Component | Implemented | Still needed |
-| --- | --- | --- |
-| [Application entry point](../src/App.java) | Launches the login, registration, and game windows in sequence at startup | Switch between windows in response to user actions |
-| [Game window](../src/ui/GameJFrame.java) | Displays a centered, always-on-top 603 × 680 window titled `PuzzleGame v1.0` | Display the game status and move count |
-| Board | `initData()` shuffles tile IDs 1–16. `initImage()` places the tiles row by row and adds a lowered bevel border to each tile. | Add a blank space, support movement, guarantee solvable starting positions, and detect wins |
-| Menu bar | `Game` contains `Replay`, `Log Out`, and `Exit`. `About us` contains `account`. | Handle menu selections |
-| [Login](../src/ui/LoginJFrame.java) and [registration](../src/ui/RegisterJFrame.java) | Creates a 488 × 430 login window and a 488 × 500 registration window | Add forms, validate input, and verify credentials |
+| Component | Current behavior |
+| --- | --- |
+| [Application entry point](../src/App.java) | Opens the login, registration, and game windows at startup. Focus the game window to use the keyboard. |
+| [Game window](../src/ui/GameJFrame.java) | Displays a centered, always-on-top 603 × 680 window titled `PuzzleGame v1.0`. |
+| Board | Shuffles the values 0–15 and displays 15 tiles with lowered bevel borders and one blank. Each value occurs once. |
+| Menu bar | `Game` contains `Replay`, `Log Out`, and `Exit`. `About us` contains `account`. The items have no action handlers yet. |
+| [Login](../src/ui/LoginJFrame.java) and [registration](../src/ui/RegisterJFrame.java) | The 488 × 430 login window and 488 × 500 registration window have no forms or validation yet. |
 
-## 2. Board layout and image assets
+### Keyboard controls
 
-Set the working directory to the project root, `PuzzleGame/`, so the relative image paths resolve correctly. All dimensions and coordinates below are in pixels. The origin is the top-left corner of the game window's content pane.
+The arrows indicate **where the blank moves**. Each arrow takes effect on release. Only the adjacent tile in that direction can slide into the blank.
 
-| Element | Asset | Dimensions | Top-left corner |
+| Input | Blank moves | Tile moves | Blocked when the blank is at |
 | --- | --- | --- | --- |
-| Background | [background.png](../image/background.png), 32-bit RGBA | 508 × 560 | (39, 38) |
-| Tiles | `1.jpg` through `16.jpg` in [puzzle1](../image/puzzle1/), 24-bit color | 105 × 105 per tile, 420 × 420 overall | (83, 134) |
+| ← | Left | Right | Left edge |
+| → | Right | Left | Right edge |
+| ↑ | Up | Down | Top edge |
+| ↓ | Down | Up | Bottom edge |
+| Hold A | Stays in place | The full picture replaces the board | — |
+| Release A | Stays in place | The board returns | — |
 
-Rows and columns start at zero. For a tile at `(row, col)`, use the array index `row * 4 + col` and the screen position `(83 + 105 * col, 134 + 105 * row)`. Keep the background behind the tiles. Refreshing the board must neither obscure tiles nor leave duplicate images on screen.
+An arrow at a blocked edge leaves the board unchanged. Pressing and releasing A alone preserves the tile order. **Known issue:** releasing a valid arrow while holding A can still move a tile and dismiss the preview early.
 
-## 3. Proposed next milestone — a playable sliding puzzle
+## 2. Board layout and assets
 
-**Gameplay decision pending.** The rules below assume a classic sliding puzzle with 15 numbered tiles and one blank space. The current implementation displays all 16 tiles. A version that lets players swap any two tiles would need separate selection and swapping rules.
+Run the application from the project root, `PuzzleGame/`. Positions are measured in pixels from the top-left corner of the content pane.
 
-### 3.1 Starting and restarting a game
+| Element | Asset | Size in pixels | Top-left corner |
+| --- | --- | --- | --- |
+| Frame | [background.png](../image/background.png), 32-bit RGBA | 508 × 560 | (39, 38) |
+| Board | [puzzle1](../image/puzzle1/), 24-bit JPEG tiles | 105 × 105 per tile, 420 × 420 overall | (83, 134) |
+| Preview | [all.png](../image/puzzle1/all.png), 32-bit RGBA | 420 × 420 | (83, 134) |
 
-- Represent the blank space with `0`. Never load `0.jpg`. Use each tile ID from 1 through 15 exactly once and reserve `16.jpg` for the completed picture.
-- Start from the solved layout below and make a sequence of random legal moves. If the board ends up solved, continue shuffling. Every starting position is solvable because the player can reverse the shuffle moves.
-- Start the move counter at zero. Exclude shuffle moves from the count. Selecting `Game → Replay` generates a new solvable, unsolved board, resets the counter, and clears the win message.
+The array index is `row * 4 + col`. Both coordinates start at zero. The tile's top-left corner is `(83 + 105 * col, 134 + 105 * row)`. The frame stays behind the board and preview.
 
-The solved layout reads from left to right, top to bottom.
+### Tile IDs and proposed winning position
+
+The current renderer skips `0` and loads `(id + 1).jpg` for every other value. ID 1 displays `2.jpg`, and ID 15 displays `16.jpg`. The omitted tile is `1.jpg`, the top-left piece of the illustration.
+
+Use the following **array values** for the win check if this mapping is retained. The blank belongs in the top-left corner. The numbers below are tile IDs, not JPEG filenames.
 
 ```text
- 1   2   3   4
- 5   6   7   8
- 9  10  11  12
-13  14  15   0
+ 0   1   2   3
+ 4   5   6   7
+ 8   9  10  11
+12  13  14  15
 ```
 
-### 3.2 Movement and move counting
+## 3. Next milestone — a complete game
 
-- Each arrow key indicates **the direction the tile moves**. For example, pressing ← slides the tile immediately to the right of the blank one space to the left.
-- Only a tile directly above, below, or beside the blank can move into it. Diagonal moves, wrapping between rows, and moves beyond the board are invalid.
-- After a valid move, update the array and display together, then increment the counter by one. Invalid input leaves both the board and the counter unchanged.
+- [ ] **Solvable start.** Shuffle from the winning position using legal moves. Continue if the result is already solved. Exclude shuffle moves from the player's count.
+- [ ] **Move counter.** Start at zero. Add one for each successful slide. Blocked moves, unrelated keys, and previews leave the count unchanged.
+- [ ] **Preview protection.** While A is held, ignore arrow input and keep the preview visible. Releasing A restores the exact board and move count from before the preview.
+- [ ] **Win detection.** After each successful slide, compare all 16 values with the target. Count the final move, show `all.png` with the final count and a win message, and disable further movement.
+- [ ] **Replay.** Allow `Game → Replay` during play and after a win. Generate a solvable, unsolved board, reset the count, clear the preview and win message, and restore keyboard control.
+- [ ] **Exit.** Selecting `Game → Exit` closes the application.
 
-### 3.3 Winning and exiting
+## 4. Later milestone — accounts and navigation
 
-- After every valid move, compare all 16 positions with the solved layout. When they match, display `16.jpg` in the bottom-right corner and show a win message with the final move count.
-- Once the player wins, ignore arrow keys and keep `Replay` and `Exit` available.
-- Selecting `Game → Exit` closes the game and ends the application.
+- Launch only the login window. Let users open registration and return to login.
+- Require a unique, nonempty username, a nonempty password, and matching password entries. Explain validation failures. Return to login after successful registration.
+- Open the game after successful login. Keep the login window open and display an error if authentication fails.
+- Selecting `Game → Log Out` closes the game and returns to a single login window.
+- Decide how accounts will be stored and what `About us → account` should display.
 
-## 4. Proposed later milestone — accounts and window navigation
+## 5. Manual acceptance tests
 
-Implement this flow after a full game is playable. Account storage and the content of `About us → account` remain undecided.
+These are test cases, not recorded test results. For a fixed layout, set the array in the debugger before `initImage()` runs so the blank coordinates match the board.
 
-- Show only the login window at startup. Let users open registration from the login window and return to login from registration.
-- During registration, require a nonempty username and password, matching password entries, and an unused username. Explain any validation failure. Return to login after successful registration.
-- Open the game after successful login. If authentication fails, display an error and keep the login window open.
-- Selecting `Game → Log Out` closes the current game and returns to login without creating duplicate windows.
-
-## 5. Manual acceptance checklist
-
-| Test | Action | Expected result |
+| Scope | Action | Expected result |
 | --- | --- | --- |
-| Current interface | Run `App.main()` from the project root and inspect the game window. | Each of the 16 tiles appears once in a 4×4 grid aligned with the background frame. |
-| New game | Start a game and select `Replay` several times. | Each board has one blank and 15 distinct tiles. The puzzle starts unsolved with zero moves. |
-| Valid move | Place the blank in the top-left corner and press ←. | The tile to its right slides left. The blank moves to the second column of the first row. The counter increases by one. |
-| Row boundary | Place the blank at the right end of the first row and press ←. | The first tile of the second row stays in place. The board and move count remain unchanged. |
-| Win | Solve the first three rows, set the last row to `13 14 0 15`, and press ←. | Tile 15 slides left. The final move counts, the full picture appears, and the win message shows the final count. |
-| Replay after a win | Press an arrow key after winning, then select `Replay`. | The arrow key has no effect until the new game starts. Replay restores movement, resets the counter to zero, and clears the win message. |
-| Account flow | Register, try an incorrect password, log in with the correct password, then select `Log Out`. | The incorrect password blocks access. The correct password opens the game. Only the login window remains after logout. |
+| Current | Run `App.main()` from the project root. | The frame surrounds 15 distinct tiles and one blank. No images overlap. |
+| Current | With the blank at the top left, release →, ↓, ←, then ↑. | The blank visits the top-right, bottom-right, and bottom-left cells of the upper-left 2×2 area, then returns to its starting cell. Each move slides one tile. |
+| Current | At each edge, press the arrow pointing out of the board. | No tile moves, wraps to another row, or causes an exception. |
+| Current | Make a move, hold A, then release A. | The entire picture fits inside the frame. The same shuffled layout and blank return. |
+| Next | Hold A and tap a valid arrow before releasing A. | The preview stays visible until A is released. Neither the board nor the count changes. |
+| Next | Start a game, make one valid move, then try a blocked move at an edge. | Only valid slides increase the counter. Shuffle moves are excluded. |
+| Next | Set the first row to `1 0 2 3` and all other rows to their target values. Release ←. | The blank moves left. The game counts the winning move, shows the full picture and final count, and ignores further arrows. |
+| Next | Select `Replay` during play and again after winning. | Each new board is unsolved with zero moves. The win message disappears and movement works. |
+| Next | Record the legal shuffle moves and play their inverses in reverse order. | The board returns to the winning position. |
+| Next | Select `Game → Exit`. | All application windows close and the process ends. |
+| Later | Register, try an incorrect password, sign in correctly, then log out. | Incorrect credentials keep the user on the login screen. Successful login opens the game. Only one login window remains after logout. |
