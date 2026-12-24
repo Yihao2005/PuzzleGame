@@ -98,7 +98,7 @@ public class LoginJFrame extends JFrame implements ActionListener {
                 sb.append((char)('A' + r.nextInt(26)));
             }
         }
-        sb.insert(r.nextInt(len - 1), r.nextInt(len - 1));
+        sb.insert(r.nextInt(len), r.nextInt(10));
         return sb.toString();
     }
 
