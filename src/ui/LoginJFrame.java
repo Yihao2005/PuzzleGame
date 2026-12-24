@@ -14,5 +14,6 @@ public class LoginJFrame extends JFrame {
         this.setAlwaysOnTop(true);
         this.setLocationRelativeTo(null);
         this.setDefaultCloseOperation(EXIT_ON_CLOSE);
+        this.setLayout(null);
     }
 }

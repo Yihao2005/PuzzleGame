@@ -17,6 +17,9 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
     int y = 0;
     String path = "image/puzzle1/";
     int step = 0;
+
+    JMenuItem[] changeTo = new JMenuItem[2];
+
     JMenuItem replayItem = new JMenuItem("Replay");
     JMenuItem logOutItem = new JMenuItem("Log Out");
     JMenuItem exitItem = new JMenuItem("Exit");
@@ -41,11 +44,20 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
         JMenu gameJMenu = new JMenu("Game");
         JMenu aboutJMenu = new JMenu("About us");
 
+        JMenu changePuzzle = new JMenu("Change Puzzle");
+
+        for (int i = 0; i < changeTo.length; i++) {
+            changeTo[i] = new JMenuItem(Integer.toString(i + 1));
+            changeTo[i].addActionListener(this);
+            changePuzzle.add(changeTo[i]);
+        }
+
         replayItem.addActionListener(this);
         logOutItem.addActionListener(this);
         exitItem.addActionListener(this);
         accountItem.addActionListener(this);
 
+        gameJMenu.add(changePuzzle);
         gameJMenu.add(replayItem);
         gameJMenu.add(logOutItem);
         gameJMenu.add(exitItem);
@@ -254,6 +266,18 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
 
 
             accountDialog.setVisible(true);
+        }
+        else if (source == changeTo[0]){
+            path = "image/puzzle1/";
+            step = 0;
+            initData();
+            initImage();
+        }
+        else if (source == changeTo[1]){
+            path =  "image/puzzle2/";
+            step = 0;
+            initData();
+            initImage();
         }
     }
 }
