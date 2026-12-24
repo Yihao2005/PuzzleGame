@@ -5,13 +5,16 @@ import javax.swing.border.BevelBorder;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import java.util.Arrays;
 import java.util.Random;
 
 public class GameJFrame extends JFrame implements KeyListener {
     int[] data = new int[16];
+    int[] win = new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     int x = 0;
     int y = 0;
     String path = "image/puzzle1/";
+    int step = 0;
 
     public GameJFrame() {
         initJFrame();
@@ -62,6 +65,16 @@ public class GameJFrame extends JFrame implements KeyListener {
 
     private void initImage() {
         this.getContentPane().removeAll();
+        if (victory()){
+            JLabel winJLabel = new JLabel(new ImageIcon("image/win.png"));
+            winJLabel.setBounds(203,283,197,73);
+            this.getContentPane().add(winJLabel);
+        }
+
+        JLabel stepCount = new JLabel("Steps: " + step);
+        stepCount.setBounds(50,15,100,20);
+        this.getContentPane().add(stepCount);
+
         for (int i = 0; i < 4; i++){
             for (int j = 0; j < 4; j++){
                 int num = data[j + 4 * i];
@@ -128,6 +141,9 @@ public class GameJFrame extends JFrame implements KeyListener {
 
     @Override
     public void keyReleased(KeyEvent e) {
+        if (victory()){
+            return;
+        }
         int code = e.getKeyCode();
         if (code == KeyEvent.VK_LEFT){
             if (y == 0){
@@ -136,6 +152,7 @@ public class GameJFrame extends JFrame implements KeyListener {
             data[index(x, y)] = data[index(x, y - 1)];
             data[index(x, y - 1)] = 0;
             y--;
+            step++;
 
         }
         else if (code == KeyEvent.VK_RIGHT){
@@ -145,6 +162,7 @@ public class GameJFrame extends JFrame implements KeyListener {
             data[index(x, y)] = data[index(x, y + 1)];
             data[index(x, y + 1)] = 0;
             y++;
+            step++;
         }
         else if (code == KeyEvent.VK_DOWN){
             if (x == 3){
@@ -153,6 +171,7 @@ public class GameJFrame extends JFrame implements KeyListener {
             data[index(x, y)] = data[index(x + 1, y)];
             data[index(x + 1, y)] = 0;
             x++;
+            step++;
         }
         else if (code == KeyEvent.VK_UP){
             if (x == 0){
@@ -161,6 +180,10 @@ public class GameJFrame extends JFrame implements KeyListener {
             data[index(x, y)] = data[index(x - 1, y)];
             data[index(x - 1, y)] = 0;
             x--;
+            step++;
+        }
+        else if (code == KeyEvent.VK_W){
+            data = new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
         }
 
         initImage();
@@ -168,5 +191,9 @@ public class GameJFrame extends JFrame implements KeyListener {
 
     private int index(int x, int y){
         return y + 4 * x;
+    }
+
+    public boolean victory(){
+        return Arrays.equals(data, win);
     }
 }
