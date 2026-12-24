@@ -1,24 +1,41 @@
 # PuzzleGame Requirements
 
-PuzzleGame is a 4×4 desktop sliding puzzle built with Java Swing. Players slide tiles into a blank space to restore an illustration of a kitten flying a plane. Hold **A** to see the complete picture.
+PuzzleGame is a 4×4 desktop sliding puzzle built with Java Swing. Slide tiles into the blank to restore one of two illustrations: a kitten flying a plane or a red panda exploring the ocean. Hold **A** during play to preview the selected picture.
 
-**Current progress.** Players can restart a game, return to a login window, exit the application, and view the About dialog. Winning locks the board and preserves the victory badge and final count. Solvable shuffling and account authentication are still pending.
+**Current progress.** The application opens on the login screen. Login and Register navigate to separate windows. Login currently opens the game even when all fields are empty. Credential checks, verification code validation, and account creation are pending.
 
 ## 1. Current implementation
 
 | Component | Current behavior |
 | --- | --- |
-| [Application entry point](../src/App.java) | Opens the login, registration, and game windows at startup. Focus the game window to use the keyboard. |
+| [Application entry point](../src/App.java) | Opens only the login window at startup. |
 | [Game window](../src/ui/GameJFrame.java) | Displays a centered, always-on-top 603 × 680 window titled `PuzzleGame v1.0`. |
 | Board | Shuffles the values 0–15 and displays 15 tiles with lowered bevel borders and one blank. Each value occurs once. |
-| Menu bar | [GameJFrame](../src/ui/GameJFrame.java) handles all four menu items through `ActionListener`. |
-| [Login](../src/ui/LoginJFrame.java) and [registration](../src/ui/RegisterJFrame.java) | The 488 × 430 login window and 488 × 500 registration window have no forms or validation yet. |
+| Menu bar | Players can select a puzzle, replay, log out, exit, or view the About dialog. |
+| [Login](../src/ui/LoginJFrame.java) | Displays Name, Password, and Verification fields, a generated five-character code, and two navigation buttons. |
+| [Registration](../src/ui/RegisterJFrame.java) | Opens a 488 × 500 window titled `Register Page`. The form and return action are pending. |
+
+### Login screen
+
+The fixed 488 × 430 content area uses [login.png](../image/login.png) at (0, 0). The window title bar sits outside this area. All coordinates below are in pixels.
+
+| Control | Top-left corner | Size |
+| --- | --- | --- |
+| Name field | (200, 100) | 230 × 35 |
+| Password field | (200, 160) | 230 × 35 |
+| Verification input | (200, 220) | 120 × 35 |
+| Generated code | (355, 220) | 100 × 35 |
+| Login button | (104, 305) | 120 × 40 |
+| Register button | (264, 305) | 120 × 40 |
+
+Each new login window generates a code containing four letters and one digit. **Login** hides the form and opens the game. **Register** hides the form and opens the registration window. Neither action currently checks the input.
 
 ### Menu actions
 
 | Menu item | Current behavior |
 | --- | --- |
-| `Game → Replay` | Resets the move count to zero, shuffles the tiles, and redraws the board in the same window. Available during play and after a win. |
+| `Game → Change Puzzle → 1 / 2` | Selects the flight or underwater scene, resets the counter, shuffles the board, and updates the A-key preview. |
+| `Game → Replay` | Resets the counter and shuffles the selected puzzle in the same window, including after a win. |
 | `Game → Log Out` | Hides the game and opens a new login window. No authenticated session exists yet. |
 | `Game → Exit` | Ends the application, including all open windows. |
 | `About us → account` | Opens a centered, modal 344 × 258 dialog showing the game title, version, developer email, and GitHub username. Close it to resume play. |
@@ -48,7 +65,8 @@ An arrow at a blocked edge leaves the board and counter unchanged. Pressing and 
 
 - **During play:** Hold A and release a valid arrow key. The tile moves, the count increases, and the preview closes before A is released.
 - **Replay:** The shuffle uses unrestricted swaps, so a new board can be unsolvable or already solved.
-- **Window navigation:** Startup already opens a login window. Logging out creates another one and leaves the original game window hidden.
+- **Verification code.** Both random bounds in `generateVerificationCode()` are 4. Only digits 0–3 can appear, and the fifth position is always a letter.
+- **Window navigation.** Login and logout hide the previous window and create a new one. Repeated navigation can leave hidden windows in memory.
 
 ## 2. Board layout and assets
 
@@ -57,8 +75,8 @@ Run the application from the project root, `PuzzleGame/`. Positions are measured
 | Element | Asset or label | Size in pixels | Top-left corner |
 | --- | --- | --- | --- |
 | Frame | [background.png](../image/background.png), 32-bit RGBA | 508 × 560 | (39, 38) |
-| Board | [puzzle1](../image/puzzle1/), 24-bit JPEG tiles | 105 × 105 per tile, 420 × 420 overall | (83, 134) |
-| Preview | [all.png](../image/puzzle1/all.png), 32-bit RGBA | 420 × 420 | (83, 134) |
+| Board | [puzzle1](../image/puzzle1/) or [puzzle2](../image/puzzle2/), 24-bit JPEG tiles | 105 × 105 per tile, 420 × 420 overall | (83, 134) |
+| Preview | [Flight](../image/puzzle1/all.png) or [underwater](../image/puzzle2/all.png), 32-bit RGBA | 420 × 420 | (83, 134) |
 | Victory badge | [win.png](../image/win.png), 32-bit RGBA | 197 × 73 | (203, 283) |
 | Move counter | `Steps: <count>` | 100 × 20 | (50, 15) |
 
@@ -90,13 +108,24 @@ The `victory()` method uses `Arrays.equals(data, win)` to compare all 16 tile ID
 - [x] **Exit.** Selecting `Game → Exit` closes the application.
 - [x] **About dialog.** Show version and developer contact details without changing the board or move count.
 
-## 4. Later milestone — accounts and navigation
+## 4. Login and registration milestones
 
-- Launch only the login window. Let users open registration and return to login.
-- Require a unique, nonempty username, a nonempty password, and matching password entries. Explain validation failures. Return to login after successful registration.
-- Open the game after successful login. Keep the login window open and display an error if authentication fails.
-- Selecting `Game → Log Out` closes the game and returns to a single login window.
-- Decide how to store user accounts. Keep developer contact details in the About dialog separate from player credentials.
+- [x] Start with the login screen only. Display the form, mask the password, and generate a code when the window opens.
+- [x] Connect Login to the game and Register to the registration window.
+
+### Verification code requirements
+
+- [ ] Generate four English letters drawn from A–Z and a–z, with repetition allowed. Insert one digit from 0–9 at any of the five positions.
+- [ ] Generate a new code when the player clicks the displayed code or submits an incorrect one.
+- [ ] For blank input, show “Please enter the verification code.” For a mismatch, show “Incorrect verification code.” Keep the player on the login screen in both cases.
+- [ ] Compare codes without regard to letter case. Only a match allows credential validation to proceed.
+
+### Account flow
+
+- [ ] Require a unique, nonempty username, a nonempty password, and matching password entries. Explain validation failures. Provide a way back to login and return there after successful registration.
+- [ ] Open the game only after validating credentials. On failure, keep the login screen open and show an error.
+- [ ] On logout, close the game and return to one login window. Reuse or dispose of inactive windows.
+- [ ] Decide how to store accounts. Keep developer contact details separate from player credentials.
 
 ## 5. Manual acceptance tests
 
@@ -104,7 +133,12 @@ These are test cases, not recorded test results. For a fixed layout, set the arr
 
 | Scope | Action | Expected result |
 | --- | --- | --- |
-| Current | Run `App.main()` from the project root. | The frame surrounds 15 distinct tiles and one blank. No images overlap. |
+| Current | Run `App.main()` from the project root. | Only the login screen opens. The full background fits the content area. All fields, the five-character code, and both buttons are visible. |
+| Current | Type a password, then select Register. | The password is masked. The login window hides and the registration window opens. |
+| Current | Relaunch and select Login. | The game opens with 15 distinct tiles and a blank. This checks navigation only. |
+| Current | Make a move, switch to puzzle 2, hold and release A, then repeat with puzzle 1. | Each switch resets the count to zero. The tiles and preview match the selected scene. |
+| Next | Test digit 9 in the last position with `AbCd9`. Enter `aBcD9`. | The generator supports this layout and the comparison accepts the case variation. |
+| Next | Submit a blank code, then a wrong code. Click the displayed code. | Both submissions block login with the appropriate message. A mismatch and a click each trigger fresh generation. |
 | Current | On an unsolved board with the blank at the top left, release →, ↓, ←, then ↑. | The blank returns to its starting cell. Each move slides one tile and the counter increases by four in total. |
 | Current | On an unsolved board, press an outward arrow at each edge. | The board and count stay unchanged. No tile wraps to another row. |
 | Current | Make a move, hold A, then release A. | The entire picture fits inside the frame. The same shuffled layout and blank return. |
