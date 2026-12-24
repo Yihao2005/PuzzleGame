@@ -2,19 +2,26 @@ package ui;
 
 import javax.swing.*;
 import javax.swing.border.BevelBorder;
+import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.util.Arrays;
 import java.util.Random;
 
-public class GameJFrame extends JFrame implements KeyListener {
+public class GameJFrame extends JFrame implements KeyListener, ActionListener {
     int[] data = new int[16];
     int[] win = new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     int x = 0;
     int y = 0;
     String path = "image/puzzle1/";
     int step = 0;
+    JMenuItem replayItem = new JMenuItem("Replay");
+    JMenuItem logOutItem = new JMenuItem("Log Out");
+    JMenuItem exitItem = new JMenuItem("Exit");
+
+    JMenuItem accountItem = new JMenuItem("account");
 
     public GameJFrame() {
         initJFrame();
@@ -34,11 +41,10 @@ public class GameJFrame extends JFrame implements KeyListener {
         JMenu gameJMenu = new JMenu("Game");
         JMenu aboutJMenu = new JMenu("About us");
 
-        JMenuItem replayItem = new JMenuItem("Replay");
-        JMenuItem logOutItem = new JMenuItem("Log Out");
-        JMenuItem exitItem = new JMenuItem("Exit");
-
-        JMenuItem accountItem = new JMenuItem("account");
+        replayItem.addActionListener(this);
+        logOutItem.addActionListener(this);
+        exitItem.addActionListener(this);
+        accountItem.addActionListener(this);
 
         gameJMenu.add(replayItem);
         gameJMenu.add(logOutItem);
@@ -124,6 +130,9 @@ public class GameJFrame extends JFrame implements KeyListener {
 
     @Override
     public void keyPressed(KeyEvent e) {
+        if (victory()) {
+            return;
+        }
         int code = e.getKeyCode();
         if (code == KeyEvent.VK_A){
             this.getContentPane().removeAll();
@@ -195,5 +204,56 @@ public class GameJFrame extends JFrame implements KeyListener {
 
     public boolean victory(){
         return Arrays.equals(data, win);
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        Object source = e.getSource();
+        if (source == replayItem) {
+            step = 0;
+            initData();
+            initImage();
+        }
+        else if (source == logOutItem) {
+            this.setVisible(false);
+            new LoginJFrame();
+        }
+        else if (source == exitItem) {
+            System.exit(0);
+        }
+        else if (source == accountItem) {
+            JDialog accountDialog = new JDialog();
+
+            accountDialog.setTitle("About us");
+            accountDialog.setSize(344,258);
+            accountDialog.setLayout(null);
+            accountDialog.setAlwaysOnTop(true);
+            accountDialog.setLocationRelativeTo(null);
+            accountDialog.setModal(true);
+
+            JLabel titleLabel = new JLabel("Puzzle Game", JLabel.CENTER);
+            titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+            titleLabel.setBounds(0, 25, 344, 35);
+
+            // Version
+            JLabel versionLabel = new JLabel("Version 1.0", JLabel.CENTER);
+            versionLabel.setBounds(0, 60, 344, 25);
+
+            // Email
+            JLabel emailLabel = new JLabel("Email:    yuyihao1645@gmail.com");
+            emailLabel.setBounds(45, 110, 280, 30);
+
+            // GitHub
+            JLabel githubLabel = new JLabel("GitHub:  Yihao2005");
+            githubLabel.setBounds(45, 145, 280, 30);
+
+            accountDialog.add(titleLabel);
+            accountDialog.add(versionLabel);
+            accountDialog.add(emailLabel);
+            accountDialog.add(githubLabel);
+
+
+            accountDialog.setVisible(true);
+        }
     }
 }
