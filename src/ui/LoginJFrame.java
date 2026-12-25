@@ -1,9 +1,13 @@
 package ui;
 
+import domain.User;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Random;
 
 public class LoginJFrame extends JFrame implements ActionListener {
@@ -15,8 +19,14 @@ public class LoginJFrame extends JFrame implements ActionListener {
     JButton loginButton = new JButton("Login");
     JButton registerButton = new JButton("Register");
 
+    JLabel nameError = new JLabel();
+    JLabel passwordError = new JLabel();
+    JLabel verificationError = new JLabel();
 
-    public LoginJFrame() {
+    ArrayList<User> users;
+
+    public LoginJFrame(ArrayList<User> users) {
+        this.users = users;
         initJFrame();
         initJTextField();
         this.setVisible(true);
@@ -35,6 +45,8 @@ public class LoginJFrame extends JFrame implements ActionListener {
     }
 
     private void initJTextField() {
+        this.getContentPane().removeAll();
+
         Font font = new Font("Arial", Font.BOLD, 18);
 
         //Username
@@ -70,6 +82,28 @@ public class LoginJFrame extends JFrame implements ActionListener {
         loginButton.addActionListener(this);
         registerButton.addActionListener(this);
 
+        Font errorFont = new Font("Arial", Font.PLAIN, 13);
+
+        // Username error
+        nameError.setBounds(200, 135, 270, 20);
+        nameError.setFont(errorFont);
+        nameError.setForeground(Color.RED);
+
+        // Password error
+        passwordError.setBounds(200, 195, 270, 20);
+        passwordError.setFont(errorFont);
+        passwordError.setForeground(Color.RED);
+
+        // Verification error
+        verificationError.setBounds(200, 255, 270, 20);
+        verificationError.setFont(errorFont);
+        verificationError.setForeground(Color.RED);
+
+        this.getContentPane().add(nameError);
+        this.getContentPane().add(passwordError);
+        this.getContentPane().add(verificationError);
+
+
         this.getContentPane().add(nameLabel);
         this.getContentPane().add(name);
         this.getContentPane().add(passwordLabel);
@@ -85,6 +119,8 @@ public class LoginJFrame extends JFrame implements ActionListener {
         JLabel bgLabel = new JLabel(bg);
         bgLabel.setBounds(0, 0, 488, 430);
         this.getContentPane().add(bgLabel);
+
+        this.repaint();
     }
 
     private String generateVerificationCode() {
@@ -106,12 +142,71 @@ public class LoginJFrame extends JFrame implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         Object source = e.getSource();
         if (source == loginButton){
-
-            this.setVisible(false);
-            new GameJFrame();
+            if (verifyTextFields()) {
+                this.setVisible(false);
+                new GameJFrame(users);
+            }
         }else if (source == registerButton){
+
+
             this.setVisible(false);
             new RegisterJFrame();
         }
+    }
+
+    private boolean verifyTextFields() {
+        // Clear previous error messages
+        nameError.setText("");
+        passwordError.setText("");
+        verificationError.setText("");
+
+        boolean valid = true;
+
+        if (name.getText().isBlank()) {
+            nameError.setText("Please enter your name!");
+            valid = false;
+        }
+
+        if (password.getPassword().length == 0) {
+            passwordError.setText("Please enter your password!");
+            valid = false;
+        }
+
+        if (verification.getText().isBlank()) {
+            verificationError.setText("Please enter your verification code!");
+            valid = false;
+        }
+
+        // Check whether all fields are filled
+        if (!valid) {
+            return false;
+        }
+
+        // Verify verification code
+        if (!verification.getText().equalsIgnoreCase(vCodeLabel.getText())) {
+            verificationError.setText("Incorrect verification code!");
+            vCodeLabel.setText(generateVerificationCode());
+            verification.setText("");
+            return false;
+        }
+
+        // Verify username and password
+        if (!verifyPassword(name.getText(), new String(password.getPassword()))) {
+            passwordError.setText("Incorrect username or password!");
+            return false;
+        }
+
+        return true;
+    }
+
+    private boolean verifyPassword(String name, String password) {
+        for (User user : users) {
+            if (user.getUsername().equals(name)) {
+                if (user.getPassword().equals(password)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }
