@@ -150,11 +150,12 @@ public class LoginJFrame extends JFrame implements ActionListener {
 
 
             this.setVisible(false);
-            new RegisterJFrame();
+            new RegisterJFrame(users);
         }
     }
 
     private boolean verifyTextFields() {
+
         // Clear previous error messages
         nameError.setText("");
         passwordError.setText("");

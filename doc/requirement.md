@@ -2,7 +2,7 @@
 
 PuzzleGame is a 4×4 desktop sliding puzzle built with Java Swing. Slide tiles into the blank to restore one of two illustrations: a kitten flying a plane or a red panda exploring the ocean. Hold **A** during play to preview the selected picture.
 
-**Current progress.** The application opens on the login screen. Login and Register navigate to separate windows. Login currently opens the game even when all fields are empty. Credential checks, verification code validation, and account creation are pending.
+**Current progress.** Players can create an account, sign in, play, log out, and sign in again while the application stays open. The windows share one in-memory list of [users](../src/domain/User.java). Restarting the application removes newly registered accounts and restores only the built-in test account.
 
 ## 1. Current implementation
 
@@ -12,8 +12,8 @@ PuzzleGame is a 4×4 desktop sliding puzzle built with Java Swing. Slide tiles i
 | [Game window](../src/ui/GameJFrame.java) | Displays a centered, always-on-top 603 × 680 window titled `PuzzleGame v1.0`. |
 | Board | Shuffles the values 0–15 and displays 15 tiles with lowered bevel borders and one blank. Each value occurs once. |
 | Menu bar | Players can select a puzzle, replay, log out, exit, or view the About dialog. |
-| [Login](../src/ui/LoginJFrame.java) | Displays Name, Password, and Verification fields, a generated five-character code, and two navigation buttons. |
-| [Registration](../src/ui/RegisterJFrame.java) | Opens a 488 × 500 window titled `Register Page`. The form and return action are pending. |
+| [Login](../src/ui/LoginJFrame.java) | Checks required fields, the displayed verification code, and the username and password before opening the game. |
+| [Registration](../src/ui/RegisterJFrame.java) | Validates the form, adds a user to the shared list, and returns to login. |
 
 ### Login screen
 
@@ -28,7 +28,25 @@ The fixed 488 × 430 content area uses [login.png](../image/login.png) at (0, 0)
 | Login button | (104, 305) | 120 × 40 |
 | Register button | (264, 305) | 120 × 40 |
 
-Each new login window generates a code containing four letters and one digit. **Login** hides the form and opens the game. **Register** hides the form and opens the registration window. Neither action currently checks the input.
+Each login window generates a five-character code. **Login** first checks for missing input, then compares the code without regard to letter case. A wrong code clears the verification field and generates another code. The game opens only when the username and password match the same user exactly. **Register** opens the registration form without requiring login details.
+
+### Registration screen
+
+The window uses a fixed 680 × 500 content area. It calls `pack()` before centering the window. The [background](../image/register/background.png) includes the flight illustration and field outlines. The transparent input fields have 12 pixels of horizontal padding.
+
+| Control | Top-left corner | Size | Error label position |
+| --- | --- | --- | --- |
+| Username | (340, 122) | 300 × 40 | (340, 163) |
+| Password | (340, 210) | 300 × 40 | (340, 251) |
+| Confirm Password | (340, 298) | 300 × 40 | (340, 339) |
+| Create account | (340, 373) | 300 × 46 | — |
+| Back to login | (340, 432) | 300 × 36 | — |
+
+Both password fields mask input. Each error label measures 300 × 19 pixels. The primary button uses separate [default](../image/register/button.png), [hover](../image/register/hover.png), and [pressed](../image/register/pressed.png) images.
+
+- **Create account** clears previous errors and flags all missing fields in one submission. A blank username or an empty password field blocks registration. Once all fields are filled, the two passwords must match exactly.
+- **Success** adds one user to the shared list and returns to login. The player must sign in with the new credentials and the displayed code.
+- **Back to login** returns without validating the form or creating a user.
 
 ### Menu actions
 
@@ -36,7 +54,7 @@ Each new login window generates a code containing four letters and one digit. **
 | --- | --- |
 | `Game → Change Puzzle → 1 / 2` | Selects the flight or underwater scene, resets the counter, shuffles the board, and updates the A-key preview. |
 | `Game → Replay` | Resets the counter and shuffles the selected puzzle in the same window, including after a win. |
-| `Game → Log Out` | Hides the game and opens a new login window. No authenticated session exists yet. |
+| `Game → Log Out` | Hides the game and opens a fresh login window with the same user list. |
 | `Game → Exit` | Ends the application, including all open windows. |
 | `About us → account` | Opens a centered, modal 344 × 258 dialog showing the game title, version, developer email, and GitHub username. Close it to resume play. |
 
@@ -65,8 +83,9 @@ An arrow at a blocked edge leaves the board and counter unchanged. Pressing and 
 
 - **During play:** Hold A and release a valid arrow key. The tile moves, the count increases, and the preview closes before A is released.
 - **Replay:** The shuffle uses unrestricted swaps, so a new board can be unsolvable or already solved.
-- **Verification code.** Both random bounds in `generateVerificationCode()` are 4. Only digits 0–3 can appear, and the fifth position is always a letter.
-- **Window navigation.** Login and logout hide the previous window and create a new one. Repeated navigation can leave hidden windows in memory.
+- **Duplicate usernames.** Registration accepts a username that already exists.
+- **Confirmation message.** An empty confirmation field incorrectly asks for a verification code. It should ask the player to confirm the password.
+- **Window navigation.** Switching screens hides the previous window and creates a new one. Repeated navigation can leave hidden windows in memory.
 
 ## 2. Board layout and assets
 
@@ -110,22 +129,22 @@ The `victory()` method uses `Arrays.equals(data, win)` to compare all 16 tile ID
 
 ## 4. Login and registration milestones
 
-- [x] Start with the login screen only. Display the form, mask the password, and generate a code when the window opens.
-- [x] Connect Login to the game and Register to the registration window.
+### Implemented
 
-### Verification code requirements
+- [x] Open only the login screen at startup and display errors beside the relevant fields.
+- [x] Generate four English letters and one digit from 0–9. Allow the digit in any of the five positions.
+- [x] Reject blank or incorrect codes, accept case variations, and regenerate the code after a mismatch.
+- [x] Check credentials against the shared list before starting the game.
+- [x] Validate required registration fields and matching passwords. Support both account creation and cancellation.
+- [x] Keep registered users available across login, gameplay, and logout during the same run.
 
-- [ ] Generate four English letters drawn from A–Z and a–z, with repetition allowed. Insert one digit from 0–9 at any of the five positions.
-- [ ] Generate a new code when the player clicks the displayed code or submits an incorrect one.
-- [ ] For blank input, show “Please enter the verification code.” For a mismatch, show “Incorrect verification code.” Keep the player on the login screen in both cases.
-- [ ] Compare codes without regard to letter case. Only a match allows credential validation to proceed.
+### Remaining work
 
-### Account flow
-
-- [ ] Require a unique, nonempty username, a nonempty password, and matching password entries. Explain validation failures. Provide a way back to login and return there after successful registration.
-- [ ] Open the game only after validating credentials. On failure, keep the login screen open and show an error.
-- [ ] On logout, close the game and return to one login window. Reuse or dispose of inactive windows.
-- [ ] Decide how to store accounts. Keep developer contact details separate from player credentials.
+- [ ] Reject duplicate usernames without changing the existing account.
+- [ ] Show “Please confirm your password!” when the confirmation field is empty.
+- [ ] Let players click the displayed verification code to generate another one.
+- [ ] Reuse or dispose of inactive windows when switching screens.
+- [ ] Define persistent account storage so registered users can sign in after a restart. Keep the built-in test account out of release builds.
 
 ## 5. Manual acceptance tests
 
@@ -135,10 +154,17 @@ These are test cases, not recorded test results. For a fixed layout, set the arr
 | --- | --- | --- |
 | Current | Run `App.main()` from the project root. | Only the login screen opens. The full background fits the content area. All fields, the five-character code, and both buttons are visible. |
 | Current | Type a password, then select Register. | The password is masked. The login window hides and the registration window opens. |
-| Current | Relaunch and select Login. | The game opens with 15 distinct tiles and a blank. This checks navigation only. |
+| Current | Submit an empty login form. | All three fields show errors. The game stays closed. |
+| Current | Open Register and submit an empty form. | The centered form stays open. All three error labels appear. The confirmation wording is a known issue. |
+| Current | Enter a new username and two different passwords. | Both passwords are masked. The confirmation error says “Passwords do not match!” and registration stops. |
+| Current | Correct the confirmation, create the account, then log in with the new credentials and displayed code. | Registration returns to login. Signing in opens the game with 15 tiles and a blank. |
+| Current | Fill the registration form with a fresh username and choose Back to login. Try those credentials with a valid code. | Login fails because cancellation created no account. |
+| Next | Register an existing username with a different password. | The form rejects the duplicate. Only the original password works. |
+| Next | Leave only Confirm Password empty. | The message asks for password confirmation. |
 | Current | Make a move, switch to puzzle 2, hold and release A, then repeat with puzzle 1. | Each switch resets the count to zero. The tiles and preview match the selected scene. |
-| Next | Test digit 9 in the last position with `AbCd9`. Enter `aBcD9`. | The generator supports this layout and the comparison accepts the case variation. |
-| Next | Submit a blank code, then a wrong code. Click the displayed code. | Both submissions block login with the appropriate message. A mismatch and a click each trigger fresh generation. |
+| Current | Enter valid credentials and change the case of the letters in the displayed code. | Login succeeds. |
+| Current | With valid credentials, submit a blank code and then a wrong code. | Both attempts fail. The wrong code triggers regeneration and clears the input. |
+| Next | Click the displayed code. | The application generates a new code without submitting the form. |
 | Current | On an unsolved board with the blank at the top left, release →, ↓, ←, then ↑. | The blank returns to its starting cell. Each move slides one tile and the counter increases by four in total. |
 | Current | On an unsolved board, press an outward arrow at each edge. | The board and count stay unchanged. No tile wraps to another row. |
 | Current | Make a move, hold A, then release A. | The entire picture fits inside the frame. The same shuffled layout and blank return. |
@@ -152,4 +178,4 @@ These are test cases, not recorded test results. For a fixed layout, set the arr
 | Next | Start a game and replay several times. | Every board starts unsolved and can be completed using legal moves. |
 | Next | Record the legal shuffle moves and play their inverses in reverse order. | The board returns to the winning position. |
 | Current | Select `Game → Exit`. | All application windows close and the process ends. |
-| Later | Register, try an incorrect password, sign in correctly, then log out. | Incorrect credentials keep the user on the login screen. Successful login opens the game. Only one login window remains after logout. |
+| Current | After logout, try a wrong password and then the correct password for a newly registered user, using the displayed code. | The wrong password leaves login open. The correct password opens the game again. |
