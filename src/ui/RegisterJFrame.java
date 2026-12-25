@@ -16,6 +16,8 @@ public class RegisterJFrame extends JFrame implements ActionListener {
     JTextField username = new JTextField();
     JPasswordField password = new JPasswordField();
     JPasswordField confirmPassword = new JPasswordField();
+    private final JButton showPassword = new PasswordRevealButton(this, password);
+    private final JButton showConfirmation = new PasswordRevealButton(this, confirmPassword);
 
     JLabel titleLabel = new JLabel("Create your account");
     JLabel usernameLabel = new JLabel("Username");
@@ -152,8 +154,12 @@ public class RegisterJFrame extends JFrame implements ActionListener {
 
     private void initTextFields() {
         username.setBounds(340, 122, 300, 40);
-        password.setBounds(340, 210, 300, 40);
-        confirmPassword.setBounds(340, 298, 300, 40);
+        password.setBounds(340, 210, 246, 40);
+        confirmPassword.setBounds(340, 298, 246, 40);
+        showPassword.setBounds(586, 210, 52, 40);
+        showConfirmation.setBounds(586, 298, 52, 40);
+        this.getContentPane().add(showPassword);
+        this.getContentPane().add(showConfirmation);
 
         Font font = new Font("Arial", Font.PLAIN, 15);
         Color color = new Color(0x10344D);
@@ -212,6 +218,13 @@ public class RegisterJFrame extends JFrame implements ActionListener {
         // Check whether all fields are filled
         if (!valid) {
             return false;
+        }
+
+        for (User user : users) {
+            if (user.getUsername().equals(username.getText())) {
+                nameError.setText("The username is already taken!");
+                return false;
+            }
         }
 
         // Verify username and password

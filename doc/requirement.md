@@ -13,7 +13,7 @@ PuzzleGame is a 4×4 desktop sliding puzzle built with Java Swing. Slide tiles i
 | Board | Shuffles the values 0–15 and displays 15 tiles with lowered bevel borders and one blank. Each value occurs once. |
 | Menu bar | Players can select a puzzle, replay, log out, exit, or view the About dialog. |
 | [Login](../src/ui/LoginJFrame.java) | Checks required fields, the displayed verification code, and the username and password before opening the game. |
-| [Registration](../src/ui/RegisterJFrame.java) | Validates the form, adds a user to the shared list, and returns to login. |
+| [Registration](../src/ui/RegisterJFrame.java) | Rejects duplicate usernames, checks matching passwords, adds a user to the shared list, and returns to login. |
 
 ### Login screen
 
@@ -22,7 +22,8 @@ The fixed 488 × 430 content area uses [login.png](../image/login.png) at (0, 0)
 | Control | Top-left corner | Size |
 | --- | --- | --- |
 | Name field | (200, 100) | 230 × 35 |
-| Password field | (200, 160) | 230 × 35 |
+| Password field | (200, 160) | 176 × 35 |
+| Show password | (378, 160) | 52 × 35 |
 | Verification input | (200, 220) | 120 × 35 |
 | Generated code | (355, 220) | 100 × 35 |
 | Login button | (104, 305) | 120 × 40 |
@@ -37,14 +38,16 @@ The window uses a fixed 680 × 500 content area. It calls `pack()` before center
 | Control | Top-left corner | Size | Error label position |
 | --- | --- | --- | --- |
 | Username | (340, 122) | 300 × 40 | (340, 163) |
-| Password | (340, 210) | 300 × 40 | (340, 251) |
-| Confirm Password | (340, 298) | 300 × 40 | (340, 339) |
+| Password | (340, 210) | 246 × 40 | (340, 251) |
+| Show password | (586, 210) | 52 × 40 | — |
+| Confirm Password | (340, 298) | 246 × 40 | (340, 339) |
+| Show confirmation | (586, 298) | 52 × 40 | — |
 | Create account | (340, 373) | 300 × 46 | — |
 | Back to login | (340, 432) | 300 × 36 | — |
 
 Both password fields mask input. Each error label measures 300 × 19 pixels. The primary button uses separate [default](../image/register/button.png), [hover](../image/register/hover.png), and [pressed](../image/register/pressed.png) images.
 
-- **Create account** clears previous errors and flags all missing fields in one submission. A blank username or an empty password field blocks registration. Once all fields are filled, the two passwords must match exactly.
+- **Create account** clears previous errors and flags all missing fields in one submission. A blank username or an empty password field blocks registration. When all fields are filled, the form checks for a duplicate username before comparing the passwords. The passwords must match exactly.
 - **Success** adds one user to the shared list and returns to login. The player must sign in with the new credentials and the displayed code.
 - **Back to login** returns without validating the form or creating a user.
 
@@ -83,7 +86,6 @@ An arrow at a blocked edge leaves the board and counter unchanged. Pressing and 
 
 - **During play:** Hold A and release a valid arrow key. The tile moves, the count increases, and the preview closes before A is released.
 - **Replay:** The shuffle uses unrestricted swaps, so a new board can be unsolvable or already solved.
-- **Duplicate usernames.** Registration accepts a username that already exists.
 - **Confirmation message.** An empty confirmation field incorrectly asks for a verification code. It should ask the player to confirm the password.
 - **Window navigation.** Switching screens hides the previous window and creates a new one. Repeated navigation can leave hidden windows in memory.
 
@@ -129,18 +131,30 @@ The `victory()` method uses `Arrays.equals(data, win)` to compare all 16 tile ID
 
 ## 4. Login and registration milestones
 
-### Implemented
+### 4.1 Login and account navigation
 
 - [x] Open only the login screen at startup and display errors beside the relevant fields.
 - [x] Generate four English letters and one digit from 0–9. Allow the digit in any of the five positions.
 - [x] Reject blank or incorrect codes, accept case variations, and regenerate the code after a mismatch.
 - [x] Check credentials against the shared list before starting the game.
-- [x] Validate required registration fields and matching passwords. Support both account creation and cancellation.
 - [x] Keep registered users available across login, gameplay, and logout during the same run.
 
-### Remaining work
+### 4.2 Registration and username uniqueness
 
-- [ ] Reject duplicate usernames without changing the existing account.
+- [x] Validate required fields and matching passwords. Allow cancellation without creating an account.
+- [x] Reject an exact match in the shared user list. Display “The username is already taken!” below the username field and leave the existing account unchanged. Comparison is case-sensitive and preserves surrounding spaces.
+
+### 4.3 Hold to reveal a password
+
+The login password, registration password, and confirmation field each have their own [Show button](../src/ui/PasswordRevealButton.java).
+
+- [x] Mask all three fields by default. Holding Show reveals only its associated field.
+- [x] Restore the original mask when the player releases the button or drags the pointer outside it. Moving back inside while still pressed reveals the text again.
+- [x] Cancel the press when the window loses focus. Returning to the window leaves the field masked until the next press.
+- [x] Preserve the entered text throughout. Showing a password never submits the form.
+
+### 4.4 Remaining work
+
 - [ ] Show “Please confirm your password!” when the confirmation field is empty.
 - [ ] Let players click the displayed verification code to generate another one.
 - [ ] Reuse or dispose of inactive windows when switching screens.
@@ -159,7 +173,11 @@ These are test cases, not recorded test results. For a fixed layout, set the arr
 | Current | Enter a new username and two different passwords. | Both passwords are masked. The confirmation error says “Passwords do not match!” and registration stops. |
 | Current | Correct the confirmation, create the account, then log in with the new credentials and displayed code. | Registration returns to login. Signing in opens the game with 15 tiles and a blank. |
 | Current | Fill the registration form with a fresh username and choose Back to login. Try those credentials with a valid code. | Login fails because cancellation created no account. |
-| Next | Register an existing username with a different password. | The form rejects the duplicate. Only the original password works. |
+| Current | Register an existing username with a different password and matching confirmation. | The username error appears. Registration stays open and only the original password works. |
+| Current | Enter text in the login password field. Hold Show, then release it. | The text appears only while held. The original mask returns, the value stays intact, and the form stays open. |
+| Current | Enter different values in both registration password fields. Hold each Show button separately. | Only the corresponding value is visible. Both fields are masked after release. |
+| Current | Hold Show, drag outside the button, then release outside. | The field masks immediately on leaving the button and stays masked after release. |
+| Current | Hold Show, switch applications, release the button, and return. | The original mask is restored. A fresh press is required to reveal the text. |
 | Next | Leave only Confirm Password empty. | The message asks for password confirmation. |
 | Current | Make a move, switch to puzzle 2, hold and release A, then repeat with puzzle 1. | Each switch resets the count to zero. The tiles and preview match the selected scene. |
 | Current | Enter valid credentials and change the case of the letters in the displayed code. | Login succeeds. |

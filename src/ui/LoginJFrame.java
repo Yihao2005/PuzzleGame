@@ -61,7 +61,10 @@ public class LoginJFrame extends JFrame implements ActionListener {
         passwordLabel.setFont(font);
         passwordLabel.setBounds(55, 160, 145, 35);
 
-        password.setBounds(200, 160, 230, 35);
+        password.setBounds(200, 160, 176, 35);
+        JButton showPassword = new PasswordRevealButton(this, password);
+        showPassword.setBounds(378, 160, 52, 35);
+        this.getContentPane().add(showPassword);
 
         //Verification Code
         JLabel verificationLabel = new JLabel("Verification:");
