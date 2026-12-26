@@ -9,6 +9,12 @@ public class User {
         this.password = password;
     }
 
+    public User(String line){
+        int breakLineIndex = line.indexOf('|');
+        this.username = line.substring(0, breakLineIndex);
+        this.password = line.substring(breakLineIndex + 1);
+    }
+
     public String getUsername() {
         return username;
     }
@@ -23,5 +29,10 @@ public class User {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    @Override
+    public String toString() {
+        return username + "|"  + password;
     }
 }
