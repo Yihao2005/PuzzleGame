@@ -2,7 +2,7 @@
 
 PuzzleGame is a 4×4 desktop sliding puzzle built with Java Swing. Slide tiles into the blank to restore one of two illustrations: a kitten flying a plane or a red panda exploring the ocean. Hold **A** during play to preview the selected picture.
 
-**Current progress.** Players can create an account, sign in, play, log out, and sign in again while the application stays open. The windows share one in-memory list of [users](../src/domain/User.java). Restarting the application removes newly registered accounts and restores only the built-in test account.
+**Current progress.** Players can create an account, sign in, play, log out, and sign in again while the application stays open. The windows share one in-memory list of [users](../src/domain/User.java). After a restart, only the built-in test account is available. File storage and password hashing are implemented separately. The login and registration screens still use the in-memory list and compare passwords directly.
 
 ## 1. Current implementation
 
@@ -153,12 +153,44 @@ The login password, registration password, and confirmation field each have thei
 - [x] Cancel the press when the window loses focus. Returning to the window leaves the field masked until the next press.
 - [x] Preserve the entered text throughout. Showing a password never submits the form.
 
-### 4.4 Remaining work
+### 4.4 Account storage
+
+- [x] [UserDao](../src/dao/UserDao.java) creates the data directory and `data/users.txt` if missing. Git ignores the local account file.
+- [x] Append one user per line with buffered I/O. When loading, split at the first `|` and skip records with a missing separator, a blank username, or an empty second field.
+
+**Current limitation.** `saveUser()` writes the password field exactly as supplied. A caller that supplies a plaintext password will save it in plaintext. The target record format is `username|storedHash`.
+
+### 4.5 Password hashing and verification
+
+[PasswordUtil](../src/util/PasswordUtil.java) accepts passwords as `char[]`. The stored value contains four fields separated by dollar signs.
+
+```text
+PBKDF2WithHmacSHA256$600000$<Base64 salt>$<Base64 hash>
+```
+
+- [x] Generate a fresh 16-byte salt with `SecureRandom` for each call to `hashPassword()`.
+- [x] Derive a 256-bit key using PBKDF2 with HMAC-SHA256 and 600,000 iterations. Encode the salt and derived key separately in Base64.
+- [x] Reject null inputs, malformed records, unsupported algorithm or iteration fields, invalid Base64, and incorrect decoded lengths.
+- [x] Recompute the hash using the stored salt and compare the bytes with `MessageDigest.isEqual()`.
+
+### 4.6 Automated password tests
+
+Run [PasswordUtilTest](../test/util/PasswordUtilTest.java) with JUnit Jupiter 5.13.4. The pre-refactoring run passed all 36 invocations, including overlapping cases. These tests exercise the utility independently of the Swing screens and file storage.
+
+- [x] Check the four fields, algorithm, iteration count, and encoded lengths.
+- [x] Verify correct, incorrect, and case-sensitive passwords. Check that two hashes of the same password differ and both verify successfully.
+- [x] Cover null and empty password inputs, null or blank stored values, malformed fields, invalid Base64, and incorrect salt and hash lengths.
+- [x] Supply cases with `@ValueSource`, `@NullAndEmptySource`, `@CsvSource`, and `@MethodSource`.
+- [ ] **Stage 5.7.5** Consolidate overlapping tests, extract shared setup where useful, and rerun the suite to confirm each behavior remains covered.
+
+### 4.7 Remaining work
 
 - [ ] Show “Please confirm your password!” when the confirmation field is empty.
 - [ ] Let players click the displayed verification code to generate another one.
 - [ ] Reuse or dispose of inactive windows when switching screens.
-- [ ] Define persistent account storage so registered users can sign in after a restart. Keep the built-in test account out of release builds.
+- [ ] Hash passwords before saving new accounts. Validate usernames against the file format so a separator cannot change the stored fields.
+- [ ] Load accounts at startup and check for duplicate usernames across restarts.
+- [ ] Use `verifyPassword()` at login and remove the built-in test account from release builds.
 
 ## 5. Manual acceptance tests
 
@@ -197,3 +229,5 @@ These are test cases, not recorded test results. For a fixed layout, set the arr
 | Next | Record the legal shuffle moves and play their inverses in reverse order. | The board returns to the winning position. |
 | Current | Select `Game → Exit`. | All application windows close and the process ends. |
 | Current | After logout, try a wrong password and then the correct password for a newly registered user, using the displayed code. | The wrong password leaves login open. The correct password opens the game again. |
+| Next | Register a test account, close the application, restart, and sign in with the same credentials and a fresh code. | Login succeeds. The saved record contains the username and a four-field password hash. |
+| Next | After restarting, try the wrong password and then try registering the same username again. | Both attempts fail. The original credentials still work. |

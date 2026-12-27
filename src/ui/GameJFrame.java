@@ -169,10 +169,18 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
 
     @Override
     public void keyReleased(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (code == KeyEvent.VK_R){
+            step = 0;
+            initData();
+            initImage();
+            return;
+        }
+
         if (victory()){
             return;
         }
-        int code = e.getKeyCode();
+
         if (code == KeyEvent.VK_LEFT){
             if (y == 0){
                 return;
