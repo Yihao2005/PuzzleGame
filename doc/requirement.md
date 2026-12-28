@@ -175,13 +175,19 @@ PBKDF2WithHmacSHA256$600000$<Base64 salt>$<Base64 hash>
 
 ### 4.6 Automated password tests
 
-Run [PasswordUtilTest](../test/util/PasswordUtilTest.java) with JUnit Jupiter 5.13.4. The pre-refactoring run passed all 36 invocations, including overlapping cases. These tests exercise the utility independently of the Swing screens and file storage.
+Run [PasswordUtilTest](../test/util/PasswordUtilTest.java) with JUnit Jupiter 5.13.4. The suite tests `PasswordUtil` independently of the Swing screens and file storage.
 
-- [x] Check the four fields, algorithm, iteration count, and encoded lengths.
-- [x] Verify correct, incorrect, and case-sensitive passwords. Check that two hashes of the same password differ and both verify successfully.
-- [x] Cover null and empty password inputs, null or blank stored values, malformed fields, invalid Base64, and incorrect salt and hash lengths.
-- [x] Supply cases with `@ValueSource`, `@NullAndEmptySource`, `@CsvSource`, and `@MethodSource`.
-- [ ] **Stage 5.7.5** Consolidate overlapping tests, extract shared setup where useful, and rerun the suite to confirm each behavior remains covered.
+| Nested test class | Behavior checked | Passed |
+| --- | --- | ---: |
+| `HashPasswordTests` | Check the four fields, algorithm, iteration count, and encoded lengths. Hash the same password twice and verify that both distinct results match it. | 2 |
+| `VerifyPasswordTests` | Check matching, incorrect, and case-sensitive inputs, null and empty password arrays, and null or blank stored values. | 13 |
+| `InvalidStoredHashTests` | Reject malformed records, unsupported algorithms, invalid iteration counts, empty fields, invalid Base64, and incorrect decoded lengths. | 10 |
+
+**Stage 5.7.5 completed.** All 25 invocations passed after removing overlapping cases from the original 36.
+
+- [x] Consolidate password cases with `@MethodSource`. Use `@NullAndEmptySource` and `@ValueSource` for boundary cases.
+- [x] Extract shared test constants and use `createModifiedHash()` to replace one field in a valid record.
+- [x] Group tests by behavior with `@Nested` and run all three groups together.
 
 ### 4.7 Remaining work
 
