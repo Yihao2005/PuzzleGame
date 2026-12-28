@@ -210,17 +210,34 @@ Run [PasswordUtilTest](../test/util/PasswordUtilTest.java) with JUnit Jupiter 5.
 - [x] Save two users in sequence and verify that both records appear on separate lines in insertion order.
 - [x] Preserve all five username samples in a parameterized test (`张三`, `山田太郎`, `José`, `😀`, and `Alice张三`).
 
-**Remaining storage tests**
+**Stage 6.2.6.3 completed.** All eight cases in `LoadUserTests` passed.
 
-- [ ] **6.2.6.3 · Load** Check empty files and confirm that usernames and stored hashes survive reopening.
-- [ ] **6.2.6.4 · Record validation** Verify that the loader skips malformed records and still returns valid accounts before and after them.
+- [x] Return an empty list for an empty file.
+- [x] Load single and multiple records, preserving file order and each username’s associated hash.
+- [x] Read all five Unicode username samples from UTF-8 files.
 
-### 4.8 Authentication and UI integration
+**Stage 6.2.6.4 completed.** All 16 cases in `RecordValidationTests` passed.
+
+- [x] Skip malformed records, blank usernames, and invalid password hashes.
+- [x] Keep valid accounts on both sides of a malformed record in their original order.
+
+The JUnit suite passed all 61 cases across `UserDaoTest` (36) and `PasswordUtilTest` (25). Service tests are pending.
+
+### 4.8 User service (Stage 6.3)
+
+[UserService](../src/service/UserService.java) loads accounts when an instance is created. The application does not yet create a shared service at startup.
+
+- [x] **6.3.1** Accept a `UserDao` through the constructor, load the user list once, and propagate any `IOException` to the caller.
+- [x] **6.3.2–6.3.3** Use `findUserByUsername()` for exact, case-sensitive lookup. Expose `usernameExists()` without exposing the list. Preserve surrounding spaces.
+- [x] **6.3.4** Reject null or blank usernames and names containing a pipe (`|`), carriage return (`\r`), or line feed (`\n`). Allow Unicode and spaces in otherwise valid names.
+- [ ] **6.3.5** Test initialization with empty and populated files, username lookup, and validation using an isolated temporary directory.
+
+### 4.9 Authentication and UI integration
 
 - [ ] Show “Please confirm your password!” when the confirmation field is empty.
 - [ ] Let players click the displayed verification code to generate another one.
 - [ ] Reuse or dispose of inactive windows when switching screens.
-- [ ] Hash passwords before saving new accounts. Validate usernames against the file format so a separator cannot change the stored fields.
+- [ ] Route registration through the service. Validate the username, reject duplicates, and hash the password before saving the account.
 - [ ] Load accounts at startup and check for duplicate usernames across restarts.
 - [x] Remove the built-in test account and call `verifyPassword()` when checking login credentials.
 

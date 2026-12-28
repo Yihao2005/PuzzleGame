@@ -6,14 +6,20 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import util.PasswordUtil;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -134,7 +140,7 @@ public class UserDaoTest {
 
             assertEquals(1, lines.size(), "The line should have been saved");
 
-            assertEquals(username + "|" + passwordHash, lines.get(0),
+            assertEquals(username + "|" + passwordHash, lines.getFirst(),
                     "The saved record should match the expected format");
         }
 
@@ -176,8 +182,200 @@ public class UserDaoTest {
 
             assertEquals(1, lines.size(), "The line should have been saved");
 
-            assertEquals(username + "|sampleHash", lines.get(0),
+            assertEquals(username + "|sampleHash", lines.getFirst(),
                     "The saved record should match the expected format");
+        }
+    }
+
+    @Nested
+    class LoadUserTests {
+        private UserDao userDao;
+
+        @BeforeEach
+        void setUp() throws IOException {
+            file = tempDir.resolve("users.txt").toFile();
+            userDao = new UserDao(file);
+        }
+
+        @Test
+        void testLoadEmptyFile() throws IOException {
+            // Arrange
+            assertEquals(0L, Files.size(file.toPath()), "The test file should be empty");
+
+            // Act
+            List<User> users = userDao.loadUsers();
+
+            // Assert
+            assertNotNull(users, "loadUsers() should return a list");
+            assertTrue(users.isEmpty(), "An empty file should yield no users");
+        }
+
+        @Test
+        void testLoadSingleUser()
+                throws IOException, GeneralSecurityException {
+
+            // Arrange
+            // Prepare username
+            // Generate a valid password hash
+            // Construct a user record
+            // Write the record into the temporary file
+            String username = "Alice";
+            String passwordHash = PasswordUtil.hashPassword("password".toCharArray());
+            User user = new User(username, passwordHash);
+            userDao.saveUser(user);
+
+            // Act
+            // Load users
+            ArrayList<User> users = userDao.loadUsers();
+
+            // Assert
+            // Verify list size
+            // Verify username
+            // Verify password hash
+            assertEquals(1, users.size(), "The loaded users should match the expected size");
+            assertEquals(username, users.get(0).getUsername(), "The loaded user should match the expected username");
+            assertEquals(passwordHash, users.get(0).getPasswordHash(), "The loaded user should match the expected passwordHash");
+        }
+
+        @Test
+        void testLoadMultipleUsers()
+                throws IOException, GeneralSecurityException {
+
+            // Arrange
+            String hash1 = PasswordUtil.hashPassword(
+                    "password1".toCharArray());
+
+            String hash2 = PasswordUtil.hashPassword(
+                    "password2".toCharArray());
+
+            String hash3 = PasswordUtil.hashPassword(
+                    "password3".toCharArray());
+
+            List<String> records = List.of(
+                    "Alice|" + hash1,
+                    "Bob|" + hash2,
+                    "Cathy|" + hash3
+            );
+
+            Files.write(file.toPath(), records, StandardCharsets.UTF_8);
+
+            // Act
+            List<User> users = userDao.loadUsers();
+
+            // Assert
+            assertNotNull(users);
+            assertEquals(3, users.size());
+
+            assertEquals("Alice", users.get(0).getUsername());
+            assertEquals(hash1, users.get(0).getPasswordHash());
+
+            assertEquals("Bob", users.get(1).getUsername());
+            assertEquals(hash2, users.get(1).getPasswordHash());
+
+            assertEquals("Cathy", users.get(2).getUsername());
+            assertEquals(hash3, users.get(2).getPasswordHash());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"张三", "山田太郎", "José", "😀", "Alice张三"})
+        void testLoadUnicodeUsername(String username) throws IOException, GeneralSecurityException {
+            User user = new User(username, PasswordUtil.hashPassword("sampleHash".toCharArray()));
+            Files.writeString(
+                    file.toPath(),
+                    user.toFileString(),
+                    StandardCharsets.UTF_8
+            );
+
+            ArrayList<User> users = userDao.loadUsers();
+
+            assertNotNull(users);
+            assertEquals(1, users.size());
+
+            assertEquals(username, users.get(0).getUsername());
+        }
+
+    }
+
+    @Nested
+    class RecordValidationTests {
+
+        private UserDao userDao;
+
+        @BeforeEach
+        void setUp() throws IOException {
+            // Initialize file
+            // Initialize UserDao
+            file = tempDir.resolve("users.txt").toFile();
+            userDao = new UserDao(file);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "",
+                "   ",
+                "Alice",
+                "Alice|",
+                "Alice||hash",
+                "Alice|hash|extra"
+        })
+        void testSkipMalformedRecords(String record) throws IOException {
+            Files.write(file.toPath(), List.of(record), StandardCharsets.UTF_8);
+            List<User> users = userDao.loadUsers();
+
+            assertNotNull(users);
+            assertTrue(users.isEmpty(), "The loaded users should not be empty");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", " ", "   ", "\t"})
+        void testSkipBlankUsername(String record) throws IOException, GeneralSecurityException {
+            String passwordHash = PasswordUtil.hashPassword("password".toCharArray());
+            String hash = record + "|" + passwordHash;
+
+            Files.write(file.toPath(), List.of(hash), StandardCharsets.UTF_8);
+            List<User> users = userDao.loadUsers();
+
+            assertNotNull(users);
+            assertTrue(users.isEmpty(), "The loaded users should not be empty");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "",
+                "   ",
+                "plaintext",
+                "invalidHash",
+                "abc$123$xyz"
+        })
+        void testSkipInvalidPasswordHash(String record) throws IOException, GeneralSecurityException {
+            String name = "Alice";
+            String hash = name + "|" + record;
+
+            Files.write(file.toPath(), List.of(hash), StandardCharsets.UTF_8);
+            List<User> users = userDao.loadUsers();
+
+            assertNotNull(users);
+            assertTrue(users.isEmpty(), "The loaded users should not be empty");
+        }
+
+        @Test
+        void testLoadMixedRecords() throws GeneralSecurityException, IOException {
+            String hash1 = "Alice|" + PasswordUtil.hashPassword("password1".toCharArray());
+            String hash2 = "This is wrong record";
+            String hash3 = "Bob|password3";
+            String hash4 = "|" + PasswordUtil.hashPassword("password4".toCharArray());
+            String hash5 = "Cathy|" + PasswordUtil.hashPassword("password5".toCharArray());
+
+            Files.write(file.toPath(), List.of(hash1,hash2,hash3,hash4,hash5),StandardCharsets.UTF_8);
+            List<User> users = userDao.loadUsers();
+
+            assertNotNull(users);
+            assertEquals(2, users.size());
+            assertEquals("Alice", users.get(0).getUsername());
+            assertTrue(PasswordUtil.verifyPassword("password1".toCharArray(), users.get(0).getPasswordHash()));
+
+            assertEquals("Cathy", users.get(1).getUsername());
+            assertTrue(PasswordUtil.verifyPassword("password5".toCharArray(), users.get(1).getPasswordHash()));
         }
     }
 }
