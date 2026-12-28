@@ -204,9 +204,14 @@ Run [PasswordUtilTest](../test/util/PasswordUtilTest.java) with JUnit Jupiter 5.
 - [x] Throw `IOException` when the target path is a directory.
 - [x] Throw `IOException` when the parent path is a regular file.
 
+**Stage 6.2.6.2 completed.** All seven save cases passed. The tests read the file directly with `Files.readAllLines()` and UTF-8 so that the assertions are independent of `loadUsers()`.
+
+- [x] Save one user and check that the file contains exactly one `username|passwordHash` record.
+- [x] Save two users in sequence and verify that both records appear on separate lines in insertion order.
+- [x] Preserve all five username samples in a parameterized test (`张三`, `山田太郎`, `José`, `😀`, and `Alice张三`).
+
 **Remaining storage tests**
 
-- [ ] **6.2.6.2 · Save** Verify single-record output, append order, and UTF-8 usernames by inspecting the file directly.
 - [ ] **6.2.6.3 · Load** Check empty files and confirm that usernames and stored hashes survive reopening.
 - [ ] **6.2.6.4 · Record validation** Verify that the loader skips malformed records and still returns valid accounts before and after them.
 

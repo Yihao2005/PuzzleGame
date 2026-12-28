@@ -1,14 +1,19 @@
 package dao;
 
+import domain.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -109,7 +114,70 @@ public class UserDaoTest {
 
     @Nested
     class GetFileContentTests {
+        private UserDao userDao;
+
         @BeforeEach
-        void setUp() {}
+        void setUp() throws IOException {
+            file = tempDir.resolve("users.txt").toFile();
+            userDao = new UserDao(file);
+        }
+
+        @Test
+        void testSaveSingleUser() throws IOException {
+            String username = "Alice";
+            String passwordHash = "sampleHash";
+            User user = new User(username, passwordHash);
+
+            userDao.saveUser(user);
+
+            List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+
+            assertEquals(1, lines.size(), "The line should have been saved");
+
+            assertEquals(username + "|" + passwordHash, lines.get(0),
+                    "The saved record should match the expected format");
+        }
+
+        @Test
+        void testSaveMultipleUsers() throws IOException {
+            String username1 = "Alice";
+            String passwordHash1 = "sampleHash1";
+
+            String username2 = "Bob";
+            String passwordHash2 = "sampleHash2";
+
+
+
+            User user1 = new User(username1, passwordHash1);
+            User user2 = new User(username2, passwordHash2);
+
+            userDao.saveUser(user1);
+            userDao.saveUser(user2);
+
+            List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+
+            assertEquals(2, lines.size(), "The line should have been saved");
+
+            assertEquals(username1 + "|" + passwordHash1, lines.get(0),
+                    "The saved record should match the expected format");
+
+            assertEquals(username2 + "|" + passwordHash2, lines.get(1),
+                    "The saved record should match the expected format");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"张三", "山田太郎", "José", "😀", "Alice张三"})
+        void testSaveUnicodeUsername(String username) throws IOException {
+            User user = new User(username, "sampleHash");
+
+            userDao.saveUser(user);
+
+            List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+
+            assertEquals(1, lines.size(), "The line should have been saved");
+
+            assertEquals(username + "|sampleHash", lines.get(0),
+                    "The saved record should match the expected format");
+        }
     }
 }
