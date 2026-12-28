@@ -16,6 +16,8 @@ public final class PasswordUtil {
     private static final int KEY_LENGTH = 256; //32 bytes = 256 bits
     private static final int SALT_LENGTH = 16;
 
+    private record ParsedHash(int iterations, byte[] salt, byte[] expectedHash) {}
+
     private PasswordUtil() {}
 
     private static byte[] generateSalt() {
@@ -66,6 +68,7 @@ public final class PasswordUtil {
     }
 
     public static boolean verifyPassword(char[] password, String storedHash) throws GeneralSecurityException {
+        /*
         if (storedHash == null || password == null) {
             return false;
         }
@@ -95,5 +98,55 @@ public final class PasswordUtil {
         } catch (IllegalArgumentException e) {
             return false;
         }
+
+         */
+        if (password == null || password.length == 0) {
+            return false;
+        }
+
+        ParsedHash parsedHash = parseHash(storedHash);
+
+        if (parsedHash == null) {
+            return false;
+        }
+
+        byte[] generatedHash = generateHash(password, parsedHash.salt(),  parsedHash.iterations());
+        return MessageDigest.isEqual(generatedHash, parsedHash.expectedHash());
+    }
+
+    public static boolean isValidHashFormat(String storedHash) {
+        return parseHash(storedHash) != null;
+    }
+
+    private static ParsedHash parseHash(String storedHash) {
+        if (storedHash == null || storedHash.isBlank()) {
+            return null;
+        }
+
+        String[] parts = storedHash.split("\\$", -1);
+
+        if (parts.length != 4 ||
+                !parts[0].equals(ALGORITHM) ||
+                !parts[1].equals(Integer.toString(ITERATIONS)) ||
+                parts[2].isBlank() ||
+                parts[3].isBlank()
+        ) {
+            return null;
+        }
+
+        try {
+            int iterations = Integer.parseInt(parts[1]);
+            byte[] salt = decodeBase64(parts[2]);
+            byte[] expectedHash = decodeBase64(parts[3]);
+
+            if (salt.length != SALT_LENGTH || expectedHash.length != KEY_LENGTH / 8) {
+                return null;
+            }
+
+            return new ParsedHash(iterations, salt, expectedHash);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+
     }
 }

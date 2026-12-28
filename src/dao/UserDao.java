@@ -1,15 +1,23 @@
 package dao;
 
 import domain.User;
+import util.PasswordUtil;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 
 public class UserDao {
     private final File file;
+    private static final String DEFAULT_FILE_PATH = "data/users.txt";
 
     public UserDao() throws IOException {
-        file = new File("data/users.txt");
+        this(new File(DEFAULT_FILE_PATH));
+    }
+
+    public UserDao(File file) throws IOException {
+        this.file = file;
         initFile();
     }
 
@@ -17,28 +25,31 @@ public class UserDao {
 
         File parent = file.getParentFile();
 
-        if (!parent.exists()){
-            if (!parent.mkdir()){
-                throw new IOException("Failed to create directory");
+        if (parent != null) {
+            if (!parent.exists()) {
+                if (!parent.mkdirs()) throw new IOException("Failed to create directories: " + parent.getAbsolutePath());
             }
+           if (!parent.isDirectory()) throw new IOException("Path is not a directory");
         }
 
         if (!file.exists()){
-            if (!file.createNewFile()){
-                throw new IOException("Failed to create file");
-            }
+            if (!file.createNewFile()) throw new IOException("Failed to create file");
+        }
+
+        if (!file.isFile()){
+            throw new IOException("File is not a regular file: " + file.getAbsolutePath());
         }
     }
 
     public void saveUser(User user) throws IOException {
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, true))) {
-            bw.write(user.toString());
+        try (BufferedWriter bw = new BufferedWriter(new FileWriter(file, StandardCharsets.UTF_8, true))) {
+            bw.write(user.toFileString());
             bw.newLine();
         }
     }
 
     public ArrayList<User> loadUsers() throws IOException {
-        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+        try (BufferedReader br = new BufferedReader(new FileReader(file, StandardCharsets.UTF_8))) {
             ArrayList<User> users = new ArrayList<>();
             String line;
             while((line = br.readLine()) != null){
@@ -55,10 +66,20 @@ public class UserDao {
     }
 
     private boolean isValidLine(String line) {
-        int index = line.indexOf('|');
+        if (line == null || line.isBlank()) {
+            return false;
+        }
 
-        return index > 0
-                && index < line.length() - 1
-                && !line.substring(0, index).isBlank();
+        int separatorIndex = line.indexOf('|');
+
+        if (separatorIndex <= 0 ||
+                separatorIndex != line.lastIndexOf('|')) {
+            return false;
+        }
+
+        String username = line.substring(0, separatorIndex);
+        String passwordHash = line.substring(separatorIndex + 1);
+
+        return !username.isBlank() && PasswordUtil.isValidHashFormat(passwordHash);
     }
 }

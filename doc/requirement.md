@@ -2,7 +2,7 @@
 
 PuzzleGame is a 4×4 desktop sliding puzzle built with Java Swing. Slide tiles into the blank to restore one of two illustrations: a kitten flying a plane or a red panda exploring the ocean. Hold **A** during play to preview the selected picture.
 
-**Current progress.** Players can create an account, sign in, play, log out, and sign in again while the application stays open. The windows share one in-memory list of [users](../src/domain/User.java). After a restart, only the built-in test account is available. File storage and password hashing are implemented separately. The login and registration screens still use the in-memory list and compare passwords directly.
+**Current progress.** The app starts with an empty user list. Registration still puts a plaintext password in the shared list, while login expects a stored hash. Newly registered players cannot sign in until registration hashes the password. The screens do not yet save or reload accounts through `UserDao`.
 
 ## 1. Current implementation
 
@@ -48,7 +48,7 @@ The window uses a fixed 680 × 500 content area. It calls `pack()` before center
 Both password fields mask input. Each error label measures 300 × 19 pixels. The primary button uses separate [default](../image/register/button.png), [hover](../image/register/hover.png), and [pressed](../image/register/pressed.png) images.
 
 - **Create account** clears previous errors and flags all missing fields in one submission. A blank username or an empty password field blocks registration. When all fields are filled, the form checks for a duplicate username before comparing the passwords. The passwords must match exactly.
-- **Success** adds one user to the shared list and returns to login. The player must sign in with the new credentials and the displayed code.
+- **Success** adds one user to the shared list and returns to login. Sign-in with the new account is pending the registration fix described above.
 - **Back to login** returns without validating the form or creating a user.
 
 ### Menu actions
@@ -137,7 +137,7 @@ The `victory()` method uses `Arrays.equals(data, win)` to compare all 16 tile ID
 - [x] Generate four English letters and one digit from 0–9. Allow the digit in any of the five positions.
 - [x] Reject blank or incorrect codes, accept case variations, and regenerate the code after a mismatch.
 - [x] Check credentials against the shared list before starting the game.
-- [x] Keep registered users available across login, gameplay, and logout during the same run.
+- [ ] Verify that a newly registered player can sign in, log out, and sign in again during the same run.
 
 ### 4.2 Registration and username uniqueness
 
@@ -155,10 +155,12 @@ The login password, registration password, and confirmation field each have thei
 
 ### 4.4 Account storage
 
-- [x] [UserDao](../src/dao/UserDao.java) creates the data directory and `data/users.txt` if missing. Git ignores the local account file.
-- [x] Append one user per line with buffered I/O. When loading, split at the first `|` and skip records with a missing separator, a blank username, or an empty second field.
+- [x] **Stage 6.1** [User](../src/domain/User.java) holds a username and password hash in final fields. `toFileString()` produces `username|passwordHash`. Debug output includes only the username.
+- [x] **Stages 6.2.1–6.2.3** [UserDao](../src/dao/UserDao.java) accepts a custom file or defaults to `data/users.txt`. Both constructors share initialization. Create missing directories and files, preserve existing records, and reject a directory as the target or a regular file as its parent.
+- [x] **Stage 6.2.4** Append one record per line and read records using buffered UTF-8 I/O.
+- [x] **Stage 6.2.5** Require exactly one `|`, a nonblank username, and a valid stored hash. Skip malformed records and continue reading later records.
 
-**Current limitation.** `saveUser()` writes the password field exactly as supplied. A caller that supplies a plaintext password will save it in plaintext. The target record format is `username|storedHash`.
+`saveUser()` writes the supplied value unchanged. Callers must hash passwords before saving. The loader skips old plaintext records.
 
 ### 4.5 Password hashing and verification
 
@@ -170,7 +172,8 @@ PBKDF2WithHmacSHA256$600000$<Base64 salt>$<Base64 hash>
 
 - [x] Generate a fresh 16-byte salt with `SecureRandom` for each call to `hashPassword()`.
 - [x] Derive a 256-bit key using PBKDF2 with HMAC-SHA256 and 600,000 iterations. Encode the salt and derived key separately in Base64.
-- [x] Reject null inputs, malformed records, unsupported algorithm or iteration fields, invalid Base64, and incorrect decoded lengths.
+- [x] Share `parseHash()` between `isValidHashFormat()` and `verifyPassword()`. Reject malformed records, unsupported algorithms or iteration counts, invalid Base64, and incorrect decoded lengths. A private `ParsedHash` record carries the iteration count, salt, and expected hash.
+- [x] Reject null or empty password arrays during verification.
 - [x] Recompute the hash using the stored salt and compare the bytes with `MessageDigest.isEqual()`.
 
 ### 4.6 Automated password tests
@@ -189,14 +192,32 @@ Run [PasswordUtilTest](../test/util/PasswordUtilTest.java) with JUnit Jupiter 5.
 - [x] Extract shared test constants and use `createModifiedHash()` to replace one field in a valid record.
 - [x] Group tests by behavior with `@Nested` and run all three groups together.
 
-### 4.7 Remaining work
+### 4.7 Automated storage tests (Stage 6.2.6)
+
+[UserDaoTest](../test/dao/UserDaoTest.java) uses JUnit Jupiter's `@TempDir` and the custom file constructor to isolate each test from local accounts.
+
+**Stage 6.2.6.1 completed.** All five tests in `FileInitializationTests` passed.
+
+- [x] Create an empty regular file when the target is missing.
+- [x] Create missing parent directories before creating the file.
+- [x] Preserve the exact contents of an existing file.
+- [x] Throw `IOException` when the target path is a directory.
+- [x] Throw `IOException` when the parent path is a regular file.
+
+**Remaining storage tests**
+
+- [ ] **6.2.6.2 · Save** Verify single-record output, append order, and UTF-8 usernames by inspecting the file directly.
+- [ ] **6.2.6.3 · Load** Check empty files and confirm that usernames and stored hashes survive reopening.
+- [ ] **6.2.6.4 · Record validation** Verify that the loader skips malformed records and still returns valid accounts before and after them.
+
+### 4.8 Authentication and UI integration
 
 - [ ] Show “Please confirm your password!” when the confirmation field is empty.
 - [ ] Let players click the displayed verification code to generate another one.
 - [ ] Reuse or dispose of inactive windows when switching screens.
 - [ ] Hash passwords before saving new accounts. Validate usernames against the file format so a separator cannot change the stored fields.
 - [ ] Load accounts at startup and check for duplicate usernames across restarts.
-- [ ] Use `verifyPassword()` at login and remove the built-in test account from release builds.
+- [x] Remove the built-in test account and call `verifyPassword()` when checking login credentials.
 
 ## 5. Manual acceptance tests
 
@@ -209,16 +230,16 @@ These are test cases, not recorded test results. For a fixed layout, set the arr
 | Current | Submit an empty login form. | All three fields show errors. The game stays closed. |
 | Current | Open Register and submit an empty form. | The centered form stays open. All three error labels appear. The confirmation wording is a known issue. |
 | Current | Enter a new username and two different passwords. | Both passwords are masked. The confirmation error says “Passwords do not match!” and registration stops. |
-| Current | Correct the confirmation, create the account, then log in with the new credentials and displayed code. | Registration returns to login. Signing in opens the game with 15 tiles and a blank. |
+| Next | Correct the confirmation, create the account, then log in with the new credentials and displayed code. | Registration returns to login. Signing in opens the game with 15 tiles and a blank. |
 | Current | Fill the registration form with a fresh username and choose Back to login. Try those credentials with a valid code. | Login fails because cancellation created no account. |
-| Current | Register an existing username with a different password and matching confirmation. | The username error appears. Registration stays open and only the original password works. |
+| Next | Register an existing username with a different password and matching confirmation. | The username error appears. Registration stays open and only the original password works. |
 | Current | Enter text in the login password field. Hold Show, then release it. | The text appears only while held. The original mask returns, the value stays intact, and the form stays open. |
 | Current | Enter different values in both registration password fields. Hold each Show button separately. | Only the corresponding value is visible. Both fields are masked after release. |
 | Current | Hold Show, drag outside the button, then release outside. | The field masks immediately on leaving the button and stays masked after release. |
 | Current | Hold Show, switch applications, release the button, and return. | The original mask is restored. A fresh press is required to reveal the text. |
 | Next | Leave only Confirm Password empty. | The message asks for password confirmation. |
 | Current | Make a move, switch to puzzle 2, hold and release A, then repeat with puzzle 1. | Each switch resets the count to zero. The tiles and preview match the selected scene. |
-| Current | Enter valid credentials and change the case of the letters in the displayed code. | Login succeeds. |
+| Next | Enter valid credentials and change the case of the letters in the displayed code. | Login succeeds. |
 | Current | With valid credentials, submit a blank code and then a wrong code. | Both attempts fail. The wrong code triggers regeneration and clears the input. |
 | Next | Click the displayed code. | The application generates a new code without submitting the form. |
 | Current | On an unsolved board with the blank at the top left, release →, ↓, ←, then ↑. | The blank returns to its starting cell. Each move slides one tile and the counter increases by four in total. |
@@ -234,6 +255,6 @@ These are test cases, not recorded test results. For a fixed layout, set the arr
 | Next | Start a game and replay several times. | Every board starts unsolved and can be completed using legal moves. |
 | Next | Record the legal shuffle moves and play their inverses in reverse order. | The board returns to the winning position. |
 | Current | Select `Game → Exit`. | All application windows close and the process ends. |
-| Current | After logout, try a wrong password and then the correct password for a newly registered user, using the displayed code. | The wrong password leaves login open. The correct password opens the game again. |
+| Next | After logout, try a wrong password and then the correct password for a newly registered user, using the displayed code. | The wrong password leaves login open. The correct password opens the game again. |
 | Next | Register a test account, close the application, restart, and sign in with the same credentials and a fresh code. | Login succeeds. The saved record contains the username and a four-field password hash. |
 | Next | After restarting, try the wrong password and then try registering the same username again. | Both attempts fail. The original credentials still work. |

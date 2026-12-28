@@ -1,13 +1,14 @@
 package ui;
 
 import domain.User;
+import util.PasswordUtil;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Random;
 
 public class LoginJFrame extends JFrame implements ActionListener {
@@ -145,9 +146,13 @@ public class LoginJFrame extends JFrame implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         Object source = e.getSource();
         if (source == loginButton){
-            if (verifyTextFields()) {
-                this.setVisible(false);
-                new GameJFrame(users);
+            try {
+                if (verifyTextFields()) {
+                    this.setVisible(false);
+                    new GameJFrame(users);
+                }
+            } catch (GeneralSecurityException ex) {
+                throw new RuntimeException(ex);
             }
         }else if (source == registerButton){
 
@@ -157,7 +162,7 @@ public class LoginJFrame extends JFrame implements ActionListener {
         }
     }
 
-    private boolean verifyTextFields() {
+    private boolean verifyTextFields() throws GeneralSecurityException {
 
         // Clear previous error messages
         nameError.setText("");
@@ -203,10 +208,10 @@ public class LoginJFrame extends JFrame implements ActionListener {
         return true;
     }
 
-    private boolean verifyPassword(String name, String password) {
+    private boolean verifyPassword(String name, String password) throws GeneralSecurityException {
         for (User user : users) {
             if (user.getUsername().equals(name)) {
-                if (user.getPassword().equals(password)) {
+                if (PasswordUtil.verifyPassword(password.toCharArray(),user.getPasswordHash())) {
                     return true;
                 }
             }
