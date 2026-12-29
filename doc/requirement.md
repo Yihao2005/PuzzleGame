@@ -221,8 +221,6 @@ Run [PasswordUtilTest](../test/util/PasswordUtilTest.java) with JUnit Jupiter 5.
 - [x] Skip malformed records, blank usernames, and invalid password hashes.
 - [x] Keep valid accounts on both sides of a malformed record in their original order.
 
-The JUnit suite passed all 61 cases across `UserDaoTest` (36) and `PasswordUtilTest` (25). Service tests are pending.
-
 ### 4.8 User service (Stage 6.3)
 
 [UserService](../src/service/UserService.java) loads accounts when an instance is created. The application does not yet create a shared service at startup.
@@ -230,7 +228,15 @@ The JUnit suite passed all 61 cases across `UserDaoTest` (36) and `PasswordUtilT
 - [x] **6.3.1** Accept a `UserDao` through the constructor, load the user list once, and propagate any `IOException` to the caller.
 - [x] **6.3.2–6.3.3** Use `findUserByUsername()` for exact, case-sensitive lookup. Expose `usernameExists()` without exposing the list. Preserve surrounding spaces.
 - [x] **6.3.4** Reject null or blank usernames and names containing a pipe (`|`), carriage return (`\r`), or line feed (`\n`). Allow Unicode and spaces in otherwise valid names.
-- [ ] **6.3.5** Test initialization with empty and populated files, username lookup, and validation using an isolated temporary directory.
+- [x] **6.3.5** Verify initialization, username lookup, and validation in [UserServiceTest](../test/service/UserServiceTest.java) using a separate temporary directory for each invocation.
+
+| Test group | Behavior verified | Passed |
+| --- | --- | ---: |
+| `ServiceInitializationTests` | Initialize from empty and populated files and find previously saved users. | 2 |
+| `UsernameExistenceTests` | Match usernames exactly, including case, surrounding spaces, and Unicode. Return false for missing, null, or blank names. | 19 |
+| `UsernameValidationTests` | Accept ordinary and Unicode names. Reject null or blank names, field separators, and line breaks, including CRLF. | 31 |
+
+All 113 JUnit invocations passed across `UserServiceTest` (52), `UserDaoTest` (36), and `PasswordUtilTest` (25).
 
 ### 4.9 Authentication and UI integration
 
