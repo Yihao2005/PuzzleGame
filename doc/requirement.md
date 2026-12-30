@@ -2,18 +2,18 @@
 
 PuzzleGame is a 4×4 desktop sliding puzzle built with Java Swing. Slide tiles into the blank to restore one of two illustrations: a kitten flying a plane or a red panda exploring the ocean. Hold **A** during play to preview the selected picture.
 
-**Current progress.** The app starts with an empty user list. Registration still puts a plaintext password in the shared list, while login expects a stored hash. Newly registered players cannot sign in until registration hashes the password. The screens do not yet save or reload accounts through `UserDao`.
+**Current progress.** Players can register, sign in, log out, and sign in again after restarting the application. All 14 manual account and navigation checks passed in Stage 6.6.5. See [the acceptance results](#51-account-and-navigation-results).
 
 ## 1. Current implementation
 
 | Component | Current behavior |
 | --- | --- |
-| [Application entry point](../src/App.java) | Opens only the login window at startup. |
+| [Application entry point](../src/App.java) | Loads saved accounts through one shared UserService and opens the login window on the Swing event dispatch thread. |
 | [Game window](../src/ui/GameJFrame.java) | Displays a centered, always-on-top 603 × 680 window titled `PuzzleGame v1.0`. |
 | Board | Shuffles the values 0–15 and displays 15 tiles with lowered bevel borders and one blank. Each value occurs once. |
 | Menu bar | Players can select a puzzle, replay, log out, exit, or view the About dialog. |
 | [Login](../src/ui/LoginJFrame.java) | Checks required fields, the displayed verification code, and the username and password before opening the game. |
-| [Registration](../src/ui/RegisterJFrame.java) | Rejects duplicate usernames, checks matching passwords, adds a user to the shared list, and returns to login. |
+| [Registration](../src/ui/RegisterJFrame.java) | Checks matching passwords and submits the form to UserService. Successful registration saves the account and returns to login. |
 
 ### Login screen
 
@@ -47,8 +47,8 @@ The window uses a fixed 680 × 500 content area. It calls `pack()` before center
 
 Both password fields mask input. Each error label measures 300 × 19 pixels. The primary button uses separate [default](../image/register/button.png), [hover](../image/register/hover.png), and [pressed](../image/register/pressed.png) images.
 
-- **Create account** clears previous errors and flags all missing fields in one submission. A blank username or an empty password field blocks registration. When all fields are filled, the form checks for a duplicate username before comparing the passwords. The passwords must match exactly.
-- **Success** adds one user to the shared list and returns to login. Sign-in with the new account is pending the registration fix described above.
+- **Create account** flags all missing fields together. The form checks that both passwords match before the service validates the username and checks for duplicates.
+- **Success** saves the username and password hash, then returns to a single login window. Invalid input or a duplicate username leaves the registration window open with a field error.
 - **Back to login** returns without validating the form or creating a user.
 
 ### Menu actions
@@ -57,7 +57,7 @@ Both password fields mask input. Each error label measures 300 × 19 pixels. The
 | --- | --- |
 | `Game → Change Puzzle → 1 / 2` | Selects the flight or underwater scene, resets the counter, shuffles the board, and updates the A-key preview. |
 | `Game → Replay` | Resets the counter and shuffles the selected puzzle in the same window, including after a win. |
-| `Game → Log Out` | Hides the game and opens a fresh login window with the same user list. |
+| `Game → Log Out` | Disposes of the game window and opens a fresh login form using the same UserService. Signing in again starts puzzle 1 with zero steps. |
 | `Game → Exit` | Ends the application, including all open windows. |
 | `About us → account` | Opens a centered, modal 344 × 258 dialog showing the game title, version, developer email, and GitHub username. Close it to resume play. |
 
@@ -86,8 +86,7 @@ An arrow at a blocked edge leaves the board and counter unchanged. Pressing and 
 
 - **During play:** Hold A and release a valid arrow key. The tile moves, the count increases, and the preview closes before A is released.
 - **Replay:** The shuffle uses unrestricted swaps, so a new board can be unsolvable or already solved.
-- **Confirmation message.** An empty confirmation field incorrectly asks for a verification code. It should ask the player to confirm the password.
-- **Window navigation.** Switching screens hides the previous window and creates a new one. Repeated navigation can leave hidden windows in memory.
+- **UI responsiveness.** Registration and login still run password processing on the Swing event dispatch thread. File writes during registration can also delay UI updates.
 
 ## 2. Board layout and assets
 
@@ -136,13 +135,13 @@ The `victory()` method uses `Arrays.equals(data, win)` to compare all 16 tile ID
 - [x] Open only the login screen at startup and display errors beside the relevant fields.
 - [x] Generate four English letters and one digit from 0–9. Allow the digit in any of the five positions.
 - [x] Reject blank or incorrect codes, accept case variations, and regenerate the code after a mismatch.
-- [x] Check credentials against the shared list before starting the game.
-- [ ] Verify that a newly registered player can sign in, log out, and sign in again during the same run.
+- [x] Verify credentials through `UserService.loginUser()`. Show “Incorrect username or password!” for both an unknown username and an incorrect password.
+- [x] Verify that a newly registered player can sign in, log out, and sign in again during the same run and after a restart.
 
 ### 4.2 Registration and username uniqueness
 
 - [x] Validate required fields and matching passwords. Allow cancellation without creating an account.
-- [x] Reject an exact match in the shared user list. Display “The username is already taken!” below the username field and leave the existing account unchanged. Comparison is case-sensitive and preserves surrounding spaces.
+- [x] Reject duplicate usernames with “Username already exists!” and preserve the original account. Comparison is case-sensitive and preserves surrounding spaces.
 
 ### 4.3 Hold to reveal a password
 
@@ -223,7 +222,7 @@ Run [PasswordUtilTest](../test/util/PasswordUtilTest.java) with JUnit Jupiter 5.
 
 ### 4.8 User service (Stage 6.3)
 
-[UserService](../src/service/UserService.java) loads accounts when an instance is created. The application does not yet create a shared service at startup.
+[UserService](../src/service/UserService.java) loads accounts once at startup. The login, registration, and game windows share the same service instance.
 
 - [x] **6.3.1** Accept a `UserDao` through the constructor, load the user list once, and propagate any `IOException` to the caller.
 - [x] **6.3.2–6.3.3** Use `findUserByUsername()` for exact, case-sensitive lookup. Expose `usernameExists()` without exposing the list. Preserve surrounding spaces.
@@ -236,38 +235,66 @@ Run [PasswordUtilTest](../test/util/PasswordUtilTest.java) with JUnit Jupiter 5.
 | `UsernameExistenceTests` | Match usernames exactly, including case, surrounding spaces, and Unicode. Return false for missing, null, or blank names. | 19 |
 | `UsernameValidationTests` | Accept ordinary and Unicode names. Reject null or blank names, field separators, and line breaks, including CRLF. | 31 |
 
-All 113 JUnit invocations passed across `UserServiceTest` (52), `UserDaoTest` (36), and `PasswordUtilTest` (25).
+At the Stage 6.3.5 checkpoint, all 113 JUnit invocations passed across `UserServiceTest` (52), `UserDaoTest` (36), and `PasswordUtilTest` (25).
 
-### 4.9 Authentication and UI integration
+### 4.9 Authentication and Swing integration
 
-- [ ] Show “Please confirm your password!” when the confirmation field is empty.
+- [x] **6.4 Registration.** `registerUser()` rejects invalid usernames, empty passwords, and duplicates. It hashes the password, saves the record, and only then adds the user to memory. [RegistrationResult](../src/service/RegistrationResult.java) distinguishes success from each validation failure.
+- [x] **6.5 Login.** `loginUser()` looks up the exact username and calls `PasswordUtil.verifyPassword()` with the stored hash. The application has no built-in test account.
+- [x] **6.6.1–6.6.2 Startup.** Create one DAO and service in `App`. Pass the same service through all window constructors.
+- [x] **6.6.3 Registration form.** Show “Please confirm your password!” for missing confirmation. Handle each registration result and open login only on success or explicit cancellation.
+- [x] **6.6.4 Login form.** Validate the verification code before authentication. Pass the password as a character array and clear that array in `finally`.
+- [x] **6.6.5 Navigation.** Dispose of the previous window on each transition. Log out without losing saved accounts or carrying game progress into the next session.
+
+### 4.10 Remaining work
+
+- [ ] **6.6.6** Clean up unused imports and temporary password arrays.
+- [ ] **6.6.7** Use `SwingWorker` for slow authentication and persistence operations. Prevent repeat submissions while a request is running.
+- [ ] **6.7** Improve error reporting for startup, file access, and password processing failures.
+- [ ] **6.8** Run final acceptance checks after the remaining UI changes.
+- [ ] **6.9** Add automated service tests for registration and login.
 - [ ] Let players click the displayed verification code to generate another one.
-- [ ] Reuse or dispose of inactive windows when switching screens.
-- [ ] Route registration through the service. Validate the username, reject duplicates, and hash the password before saving the account.
-- [ ] Load accounts at startup and check for duplicate usernames across restarts.
-- [x] Remove the built-in test account and call `verifyPassword()` when checking login credentials.
 
 ## 5. Manual acceptance tests
 
-These are test cases, not recorded test results. For a fixed layout, set the array in the debugger before `initImage()` runs so the blank coordinates match the board.
+### 5.1 Account and navigation results
+
+**Stage 6.6.5 · 14/14 passed.** The developer completed these checks manually. The JUnit totals in section 4.8 cover a separate test run.
+
+| ID | Action | Observed result | Status |
+| --- | --- | --- | --- |
+| T01 | Submit an empty registration form. | All three errors appeared. No record was added. | Pass |
+| T02 | Enter mismatched passwords. | The confirmation error appeared and registration stopped. | Pass |
+| T03 | Include a pipe in the username. | The form rejected the username and stayed open. | Pass |
+| T04 | Register a new account. | One login window opened. One new record contained the username and a four-field hash with no plaintext password. | Pass |
+| T05 | Register the same username with a different password. | The duplicate was rejected. The original credentials remained valid. | Pass |
+| T06 | Submit a wrong verification code. | The field cleared, the code refreshed, and the game stayed closed. | Pass |
+| T07 | Enter an incorrect password with a valid code. | Login showed the credential error and stayed open. | Pass |
+| T08 | Enter an unknown username with a valid code. | Login showed the same credential error. | Pass |
+| T09 | Sign in with valid credentials and code. | The game opened with 15 tiles, one blank, and zero steps. | Pass |
+| T10 | Switch to puzzle 2, make moves, and log out. | The game closed and a fresh login form appeared with a new code. | Pass |
+| T11 | Sign in again. | Puzzle 1 opened with a freshly initialized board and zero steps. | Pass |
+| T12 | Open registration and return to login five times. | Only one main window remained visible. Each form reset and no unhandled exceptions appeared. | Pass |
+| T13 | Exit the process, restart, and sign in with the saved account. | Login succeeded without creating a duplicate record. | Pass |
+| T14 | Try registering the same username after restart. | The duplicate was rejected and the original password still worked. | Pass |
+
+### 5.2 Additional manual checks
+
+These scenarios have no recorded result in the T01–T14 run. “Current” describes implemented behavior and “Next” describes planned behavior. For a fixed layout, set the array in the debugger before `initImage()` runs so the blank coordinates match the board.
 
 | Scope | Action | Expected result |
 | --- | --- | --- |
 | Current | Run `App.main()` from the project root. | Only the login screen opens. The full background fits the content area. All fields, the five-character code, and both buttons are visible. |
-| Current | Type a password, then select Register. | The password is masked. The login window hides and the registration window opens. |
+| Current | Type a password, then select Register. | The password is masked. The login window closes and the registration window opens. |
 | Current | Submit an empty login form. | All three fields show errors. The game stays closed. |
-| Current | Open Register and submit an empty form. | The centered form stays open. All three error labels appear. The confirmation wording is a known issue. |
-| Current | Enter a new username and two different passwords. | Both passwords are masked. The confirmation error says “Passwords do not match!” and registration stops. |
-| Next | Correct the confirmation, create the account, then log in with the new credentials and displayed code. | Registration returns to login. Signing in opens the game with 15 tiles and a blank. |
 | Current | Fill the registration form with a fresh username and choose Back to login. Try those credentials with a valid code. | Login fails because cancellation created no account. |
-| Next | Register an existing username with a different password and matching confirmation. | The username error appears. Registration stays open and only the original password works. |
 | Current | Enter text in the login password field. Hold Show, then release it. | The text appears only while held. The original mask returns, the value stays intact, and the form stays open. |
 | Current | Enter different values in both registration password fields. Hold each Show button separately. | Only the corresponding value is visible. Both fields are masked after release. |
 | Current | Hold Show, drag outside the button, then release outside. | The field masks immediately on leaving the button and stays masked after release. |
 | Current | Hold Show, switch applications, release the button, and return. | The original mask is restored. A fresh press is required to reveal the text. |
-| Next | Leave only Confirm Password empty. | The message asks for password confirmation. |
+| Current | Leave only Confirm Password empty. | The message asks for password confirmation. |
 | Current | Make a move, switch to puzzle 2, hold and release A, then repeat with puzzle 1. | Each switch resets the count to zero. The tiles and preview match the selected scene. |
-| Next | Enter valid credentials and change the case of the letters in the displayed code. | Login succeeds. |
+| Current | Enter valid credentials and change the case of the letters in the displayed code. | Login succeeds. |
 | Current | With valid credentials, submit a blank code and then a wrong code. | Both attempts fail. The wrong code triggers regeneration and clears the input. |
 | Next | Click the displayed code. | The application generates a new code without submitting the form. |
 | Current | On an unsolved board with the blank at the top left, release →, ↓, ←, then ↑. | The blank returns to its starting cell. Each move slides one tile and the counter increases by four in total. |
@@ -279,10 +306,8 @@ These are test cases, not recorded test results. For a fixed layout, set the arr
 | Current | Win, then press and release A and an arrow key. | The badge, final count, and board remain unchanged. |
 | Current | Make a move and select `Game → Replay`. Then release W and select Replay again. | Both actions redraw the board in the same window with `Steps: 0`. An unsolved board has no badge and accepts moves. |
 | Current | Open `About us → account` during play. Try to move a tile, then close the dialog. | The dialog shows the title, version, email, and GitHub username. The board and counter stay unchanged. |
-| Current | Select `Game → Log Out`. | The game hides and a new login window appears. Check for duplicate login windows separately. |
 | Next | Start a game and replay several times. | Every board starts unsolved and can be completed using legal moves. |
 | Next | Record the legal shuffle moves and play their inverses in reverse order. | The board returns to the winning position. |
 | Current | Select `Game → Exit`. | All application windows close and the process ends. |
-| Next | After logout, try a wrong password and then the correct password for a newly registered user, using the displayed code. | The wrong password leaves login open. The correct password opens the game again. |
-| Next | Register a test account, close the application, restart, and sign in with the same credentials and a fresh code. | Login succeeds. The saved record contains the username and a four-field password hash. |
-| Next | After restarting, try the wrong password and then try registering the same username again. | Both attempts fail. The original credentials still work. |
+| Current | After logout, try a wrong password and then the correct password for a newly registered user, using the displayed code. | The wrong password leaves login open. The correct password opens the game again. |
+| Current | After restarting, try the wrong password and then try registering the same username again. | Both attempts fail. The original credentials still work. |

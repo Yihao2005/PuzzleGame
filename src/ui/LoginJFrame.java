@@ -1,14 +1,17 @@
 package ui;
 
 import domain.User;
+import service.UserService;
 import util.PasswordUtil;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Random;
 
 public class LoginJFrame extends JFrame implements ActionListener {
@@ -24,10 +27,10 @@ public class LoginJFrame extends JFrame implements ActionListener {
     JLabel passwordError = new JLabel();
     JLabel verificationError = new JLabel();
 
-    ArrayList<User> users;
+    private final UserService userService;
 
-    public LoginJFrame(ArrayList<User> users) {
-        this.users = users;
+    public LoginJFrame(UserService userService){
+        this.userService = userService;
         initJFrame();
         initJTextField();
         this.setVisible(true);
@@ -146,23 +149,14 @@ public class LoginJFrame extends JFrame implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         Object source = e.getSource();
         if (source == loginButton){
-            try {
-                if (verifyTextFields()) {
-                    this.setVisible(false);
-                    new GameJFrame(users);
-                }
-            } catch (GeneralSecurityException ex) {
-                throw new RuntimeException(ex);
-            }
+            handleLogin();
         }else if (source == registerButton){
-
-
-            this.setVisible(false);
-            new RegisterJFrame(users);
+            new RegisterJFrame(userService);
+            this.dispose();
         }
     }
 
-    private boolean verifyTextFields() throws GeneralSecurityException {
+    private boolean verifyTextFields() {
 
         // Clear previous error messages
         nameError.setText("");
@@ -199,23 +193,30 @@ public class LoginJFrame extends JFrame implements ActionListener {
             return false;
         }
 
-        // Verify username and password
-        if (!verifyPassword(name.getText(), new String(password.getPassword()))) {
-            passwordError.setText("Incorrect username or password!");
-            return false;
-        }
-
         return true;
     }
 
-    private boolean verifyPassword(String name, String password) throws GeneralSecurityException {
-        for (User user : users) {
-            if (user.getUsername().equals(name)) {
-                if (PasswordUtil.verifyPassword(password.toCharArray(),user.getPasswordHash())) {
-                    return true;
-                }
-            }
+    private void handleLogin(){
+        if (!verifyTextFields()) {
+            return;
         }
-        return false;
+
+        String username = name.getText();
+        char[] inputPassword = password.getPassword();
+
+        try {
+            // Login logic
+            if (userService.loginUser(username, inputPassword)) {
+                new GameJFrame(userService);
+                this.dispose();
+            }else {
+                passwordError.setText("Incorrect username or password!");
+            }
+        } catch (GeneralSecurityException e) {
+            // Exception handling
+            passwordError.setText("Please try again!");
+        } finally {
+            Arrays.fill(inputPassword, '\0');
+        }
     }
 }

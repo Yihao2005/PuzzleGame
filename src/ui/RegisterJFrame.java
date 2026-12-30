@@ -1,13 +1,19 @@
 package ui;
 
 import domain.User;
+import service.RegistrationResult;
+import service.UserService;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.io.IOException;
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class RegisterJFrame extends JFrame implements ActionListener {
     JButton registerButton = new JButton("Create account");
@@ -28,11 +34,10 @@ public class RegisterJFrame extends JFrame implements ActionListener {
     private JLabel passwordError = new JLabel();
     private JLabel confirmError = new JLabel();
 
-    ArrayList<User> users;
+    private final UserService userService;
 
-    public RegisterJFrame(ArrayList<User> users) {
-        this.users = users;
-
+    public RegisterJFrame(UserService userService) {
+        this.userService = userService;
         initJFrame();
         initView();
         this.setVisible(true);
@@ -179,14 +184,9 @@ public class RegisterJFrame extends JFrame implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         Object source = e.getSource();
         if (source == registerButton) {
-            if (verifyTextFields()){
-                users.add(new User(username.getText(), new String(password.getPassword())));
-                this.setVisible(false);
-                new LoginJFrame(users);
-            }
+            handleRegistration();
         }else if (source == backButton) {
-            this.setVisible(false);
-            new LoginJFrame(users);
+            returnToLogin();
         }
 
     }
@@ -211,7 +211,7 @@ public class RegisterJFrame extends JFrame implements ActionListener {
         }
 
         if (confirmPassword.getPassword().length == 0) {
-            confirmError.setText("Please enter your verification code!");
+            confirmError.setText("Please confirm your password!");
             valid = false;
         }
 
@@ -220,12 +220,6 @@ public class RegisterJFrame extends JFrame implements ActionListener {
             return false;
         }
 
-        for (User user : users) {
-            if (user.getUsername().equals(username.getText())) {
-                nameError.setText("The username is already taken!");
-                return false;
-            }
-        }
 
         // Verify username and password
         if (!Arrays.equals(password.getPassword(), confirmPassword.getPassword())) {
@@ -234,6 +228,37 @@ public class RegisterJFrame extends JFrame implements ActionListener {
         }
 
         return true;
+    }
+
+    private void handleRegistration(){
+        if (!verifyTextFields()){
+            return;
+        }
+
+        try {
+            RegistrationResult result = userService.registerUser(username.getText(), password.getPassword());
+            switch (result) {
+                case SUCCESS -> {
+                    returnToLogin();
+                }
+                case INVALID_USERNAME -> {
+                    nameError.setText("Invalid username!");
+                }
+                case INVALID_PASSWORD -> {
+                    passwordError.setText("Invalid password!");
+                }
+                case USERNAME_ALREADY_EXISTS -> {
+                    nameError.setText("Username already exists!");
+                }
+            }
+        }  catch (GeneralSecurityException | IOException ex) {
+            passwordError.setText("Please try again!");
+        }
+    }
+
+    private void returnToLogin(){
+        new LoginJFrame(userService);
+        this.dispose();
     }
 
 }

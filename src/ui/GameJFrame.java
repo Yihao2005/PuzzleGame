@@ -1,6 +1,7 @@
 package ui;
 
 import domain.User;
+import service.UserService;
 
 import javax.swing.*;
 import javax.swing.border.BevelBorder;
@@ -9,6 +10,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Random;
@@ -21,7 +23,7 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
     String path = "image/puzzle1/";
     int step = 0;
 
-    ArrayList<User> users;
+    private final UserService userService;
 
     JMenuItem[] changeTo = new JMenuItem[2];
 
@@ -31,8 +33,8 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
 
     JMenuItem accountItem = new JMenuItem("account");
 
-    public GameJFrame(ArrayList<User> users) {
-        this.users = users;
+    public GameJFrame(UserService userService) {
+        this.userService = userService;
 
         initJFrame();
 
@@ -242,8 +244,7 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
             initImage();
         }
         else if (source == logOutItem) {
-            this.setVisible(false);
-            new LoginJFrame(users);
+            handleLogOut();
         }
         else if (source == exitItem) {
             System.exit(0);
@@ -294,5 +295,10 @@ public class GameJFrame extends JFrame implements KeyListener, ActionListener {
             initData();
             initImage();
         }
+    }
+
+    private void handleLogOut(){
+        new LoginJFrame(userService);
+        this.dispose();
     }
 }
